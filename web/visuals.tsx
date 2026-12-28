@@ -1,3 +1,4 @@
+import { contour } from './exercises'
 import React, { useEffect, useRef } from 'react'
 import { Span, mod, name, clamp } from './music'
 
@@ -88,6 +89,7 @@ export function Piano({ lo, hi, pitch }: { lo: number; hi: number; pitch: number
 
 export type Point = { t: number; n: number; d: number | null }
 export function Graph({
+  seconds,
   notes,
   history,
   t,
@@ -95,6 +97,7 @@ export function Graph({
   pitch,
   center,
 }: {
+  seconds: number
   notes: Span[]
   history: Point[]
   t: number
@@ -119,8 +122,10 @@ export function Graph({
     ctx.clearRect(0, 0, w, h)
     const left = 51,
       cursor = left + (w - left) * 0.34,
-      dx = (w - left) / 8
-    const visible = notes.filter((v) => v.e > t - 3 && v.s < t + 5.5)
+      dx = (w - left) / seconds
+    const visible = notes.filter(
+      (v) => v.e > t - seconds * 0.34 - 0.25 && v.s < t + seconds * 0.66 + 0.25,
+    )
     const values = visible.map((v) => v.n)
     const lo = values.length ? Math.min(...values) : center,
       hi = values.length ? Math.max(...values) : center
@@ -154,13 +159,29 @@ export function Graph({
     }
     ctx.fillStyle = 'rgba(160,250,149,.035)'
     ctx.fillRect(left, 0, cursor - left, h)
-    for (const v of visible) {
-      ctx.fillStyle = v.e < t ? '#625c77' : '#c2afff'
-      const size = Math.min(scale * 0.8, 12)
-      ctx.beginPath()
-      ctx.roundRect(x(v.s), y(v.n) - size / 2, Math.max(3, (v.e - v.s) * dx - 1), size, 5)
-      ctx.fill()
+    ctx.beginPath()
+    let endX = 0,
+      endY = 0
+    for (const segment of contour(visible)) {
+      const x1 = x(segment.from),
+        x2 = x(segment.to),
+        nextY = y(segment.n)
+      if (segment.join) {
+        const half = (endX + x1) / 2
+        ctx.bezierCurveTo(half, endY, half, nextY, x1, nextY)
+      } else ctx.moveTo(x1, nextY)
+      ctx.lineTo(x2, nextY)
+      endX = x2
+      endY = nextY
     }
+    const purple = ctx.createLinearGradient(cursor - 8, 0, cursor + 2, 0)
+    purple.addColorStop(0, '#776b98')
+    purple.addColorStop(1, '#c9b9ff')
+    ctx.strokeStyle = purple
+    ctx.lineWidth = 5
+    ctx.lineJoin = 'round'
+    ctx.lineCap = 'round'
+    ctx.stroke()
     ctx.lineWidth = 3.3
     ctx.lineCap = 'round'
     let prev: Point | undefined

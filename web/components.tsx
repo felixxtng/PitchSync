@@ -1,3 +1,5 @@
+import { Guide } from './guide'
+import type { Engine } from './audio'
 import React, { useRef, useState, useEffect } from 'react'
 import {
   Mic,
@@ -157,11 +159,22 @@ export function Home({
     </>
   )
 }
-export function VoiceSetup({ p, a, save }: { p: Profile; a: MicProps; save: (p: Profile) => void }) {
+export function VoiceSetup({
+  engine,
+  p,
+  a,
+  save,
+}: {
+  engine: Engine
+  p: Profile
+  a: MicProps
+  save: (p: Profile) => void
+}) {
   const [v, set] = useState(p),
     [stage, step] = useState(''),
     [progress, prog] = useState(0)
   const readings = useRef<number[]>([])
+  const [guided, guide] = useState(false)
   useEffect(() => {
     if (!stage || !a.mic) return
     if (a.pitch == null) {
@@ -175,16 +188,36 @@ export function VoiceSetup({ p, a, save }: { p: Profile; a: MicProps; save: (p: 
     prog(list.length)
     if (list.length >= 12) {
       const n = clamp(Math.round(list.reduce((a, b) => a + b) / list.length), 33, 84)
-      set((prev) => ({ ...prev, [stage]: n, name: 'Custom' }))
+      set((prev) => ({ ...prev, ratings: undefined, [stage]: n, name: 'Custom' }))
       step('')
       prog(0)
       list.length = 0
     }
   }, [a])
+  if (guided)
+    return (
+      <Guide
+        engine={engine}
+        a={a}
+        profile={v}
+        save={save}
+        back={(ratings) => {
+          set({ ...v, ratings })
+          guide(false)
+        }}
+      />
+    )
   return (
     <>
       <h2>Voice settings</h2>
-      <p>Pick a starting range or measure two comfortable notes. Stop before you have to strain.</p>
+      <button className="choice selected" disabled={!!stage || v.hi <= v.lo} onClick={() => guide(true)}>
+        <b>Guided calibration →</b>
+        <span>
+          Hear chords and sing back one note at a time. {Object.keys(v.ratings ?? {}).length} of{' '}
+          {Math.max(0, v.hi - v.lo + 1)} notes reviewed.
+        </span>
+      </button>
+      <small>Set comfortable limits below. Changing them resets the note map.</small>
       <label>
         Voice preset
         <select
@@ -192,7 +225,7 @@ export function VoiceSetup({ p, a, save }: { p: Profile; a: MicProps; save: (p: 
           onChange={(e) => {
             const name = e.target.value
             const [lo, hi] = presets[name] ?? [v.lo, v.hi]
-            set({ ...v, name, lo, hi })
+            set({ ...v, ratings: undefined, name, lo, hi })
           }}
         >
           {[...Object.keys(presets), 'Custom'].map((x) => (
@@ -206,7 +239,10 @@ export function VoiceSetup({ p, a, save }: { p: Profile; a: MicProps; save: (p: 
           <div key={k}>
             <label>
               {k === 'lo' ? 'Low' : 'High'} note
-              <select value={v[k]} onChange={(e) => set({ ...v, [k]: +e.target.value, name: 'Custom' })}>
+              <select
+                value={v[k]}
+                onChange={(e) => set({ ...v, ratings: undefined, [k]: +e.target.value, name: 'Custom' })}
+              >
                 {Array.from({ length: 52 }, (_, i) => (
                   <option key={i} value={i + 33}>
                     {name(i + 33)}

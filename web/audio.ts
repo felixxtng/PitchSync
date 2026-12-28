@@ -1,3 +1,4 @@
+import { mixGains } from './exercises'
 import { clamp, midi } from './music'
 
 export async function api(path: string, options: RequestInit = {}) {
@@ -22,6 +23,7 @@ export class Engine {
   private source?: AudioBufferSourceNode
   private split?: ChannelSplitterNode
   private vocal?: GainNode
+  private mix?: GainNode
   private master?: GainNode
   private loading = 0
   private abort?: AbortController
@@ -29,6 +31,8 @@ export class Engine {
   private offset = 0
   private speed = 1
   volume = 1
+  backing = 1
+  calibration?: (pitch: number | null, at: number) => void
   duration = 0
   loop: number[] | null = null
   onFrame = (_n: number | null, _level: number, _time: number) => {}
@@ -74,6 +78,7 @@ export class Engine {
       this.micNode.port.onmessage = ({ data }) => {
         const pitch = data.hz ? midi(data.hz) : null
         this.observe(pitch, data.level)
+        this.calibration?.(pitch, data.at)
         this.onFrame(pitch, data.level, data.at)
       }
       s.getAudioTracks()[0].onended = () => {
@@ -127,9 +132,15 @@ export class Engine {
     }
     return clamp(t, 0, this.duration)
   }
-  setVolume(n: number) {
+  setMix(n: number, backing: number) {
     this.volume = n
-    if (this.vocal) this.vocal.gain.setTargetAtTime(n - 1, this.ctx.currentTime, 0.01)
+    this.backing = backing
+    const [mix, vocal] = mixGains(n, backing)
+    if (this.playing) {
+      const at = this.ctx.currentTime
+      this.mix!.gain.setTargetAtTime(mix, at, 0.01)
+      this.vocal!.gain.setTargetAtTime(vocal, at, 0.01)
+    }
   }
   play(delay = 0) {
     if (!this.buffer || this.playing) return
@@ -144,9 +155,13 @@ export class Engine {
     const v = (this.vocal = c.createGain()),
       master = (this.master = c.createGain())
     master.gain.value = 0.88
-    v.gain.value = this.volume - 1
+    const mix = (this.mix = c.createGain())
+    const [mixGain, vocalGain] = mixGains(this.volume, this.backing)
+    mix.gain.value = mixGain
+    v.gain.value = vocalGain
     node.connect(split)
-    split.connect(master, 0)
+    split.connect(mix, 0)
+    mix.connect(master)
     split.connect(v, 1)
     v.connect(master)
     master.connect(c.destination)
@@ -168,6 +183,7 @@ export class Engine {
     this.source?.disconnect()
     this.split?.disconnect()
     this.vocal?.disconnect()
+    this.mix?.disconnect()
     this.master?.disconnect()
     this.source = undefined
   }

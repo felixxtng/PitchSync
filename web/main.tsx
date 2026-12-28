@@ -360,6 +360,7 @@ function App() {
             </button>
             {modal === 'voice' ? (
               <VoiceSetup
+                engine={engine}
                 p={p}
                 a={a}
                 save={(v) => {

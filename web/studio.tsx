@@ -50,7 +50,14 @@ export default function Studio({ initial, s, p, engine, a, back, save, fail, rep
     [adaptation, fit] = useState<Adapt>(initial?.adaptation ?? 'Smart')
   const [shift, transpose] = useState(initial?.shift ?? 0),
     [speed, tempo] = useState(initial?.speed ?? 1),
-    [volume, gain] = useState(100)
+    [volume, gain] = useState(100),
+    [backing, setBacking] = useState(100),
+    [solo, setSolo] = useState(false),
+    [zoom, setZoom] = useState(5)
+  useEffect(
+    () => engine.setMix(solo ? 1 : volume / 100, solo ? 0 : backing / 100),
+    [volume, backing, solo],
+  )
   const [t, setTime] = useState(0),
     [playing, setPlay] = useState(false),
     [status, setStatus] = useState('loading'),
@@ -158,7 +165,6 @@ export default function Studio({ initial, s, p, engine, a, back, save, fail, rep
   useEffect(() => {
     let live = true
     setStatus('loading')
-    engine.setVolume(volume / 100)
     engine
       .load(s.id, s.duration, shift, speed)
       .then(() => {
@@ -384,6 +390,7 @@ export default function Studio({ initial, s, p, engine, a, back, save, fail, rep
           </div>
           <div className="plot">
             <Graph
+              seconds={zoom}
               notes={notes}
               t={t}
               center={(p.lo + p.hi) / 2}
@@ -402,6 +409,9 @@ export default function Studio({ initial, s, p, engine, a, back, save, fail, rep
               <i />
               Your voice
             </span>
+            <button className="textlink" onClick={() => setZoom(zoom === 5 ? 8 : 5)}>
+              {zoom === 5 ? 'Show 8s' : 'Show 5s'}
+            </button>
             <span>±{p.threshold} cents</span>
           </div>
         </section>
@@ -525,26 +535,52 @@ export default function Studio({ initial, s, p, engine, a, back, save, fail, rep
               <RotateCw size={20} />
             </button>
           </div>
-          <label className="row fader">
-            <Volume2 size={18} />
-            {s.full ? 'Vocals' : 'Original mix'}
-            {s.full && (
-              <>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={volume}
-                  aria-label="Original vocal level"
-                  onChange={(e) => {
-                    gain(+e.target.value)
-                    engine.setVolume(+e.target.value / 100)
-                  }}
-                />
-                <b>{volume}%</b>
-              </>
-            )}
-          </label>
+          {s.full ? (
+            <div className="stemMix row">
+              <button
+                className={'control ' + (solo ? 'enabled' : '')}
+                aria-pressed={solo}
+                onClick={() => setSolo(!solo)}
+                title="Isolate the singer. Press again to restore both levels."
+              >
+                <Volume2 size={15} />
+                Vocals only
+              </button>
+              <div>
+                {['Vocals', 'Backing'].map((key, i) => {
+                  const current = solo ? (i ? 0 : 100) : i ? backing : volume
+                  return (
+                    <label key={key} className="row fader">
+                      {key}
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={current}
+                        aria-label={key + ' level'}
+                        onChange={(e) => {
+                          const next = +e.target.value
+                          if (solo) {
+                            gain(100)
+                            setBacking(0)
+                            setSolo(false)
+                          }
+                          if (i) setBacking(next)
+                          else gain(next)
+                        }}
+                      />
+                      <b>{current}%</b>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+          ) : (
+            <span className="row fader" title="Import with vocal separation to adjust individual levels">
+              <Volume2 size={18} />
+              Original mix
+            </span>
+          )}
         </div>
       </section>
       <div className="foot">

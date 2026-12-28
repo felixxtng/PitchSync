@@ -1,6 +1,18 @@
-# PitchSync 0.2
+# PitchSync 0.3
 
 A laptop singing studio for local audio. Start with headphones and a short MP3 or WAV you have permission to process. The microphone works without a song. No account, paid API or separate upload of your voice is needed.
+
+## Updating from 0.2
+
+Stop PitchSync with Ctrl+C. From the cloned repository, run `git pull --ff-only`, then `bash start.sh`. Reload the tab. No new dependencies or song analysis are required. A song imported using quick analysis needs a fresh full import to enable separate vocal and backing controls.
+
+### Guided practice
+
+- Open **Calibrate range → Guided calibration**. Set your low and high notes before starting. PitchSync covers each semitone within these bounds, starting with chords near the middle. You can keep the old two-note measurement if you prefer.
+- Wear headphones. Listen to the chord and the highlighted example, then sing that individual note on “ah” in the indicated octave. The microphone ignores the example and allows a short pause before listening. Hold within your cents tolerance for 0.45 seconds to advance. Leftover notes are tested individually.
+- Use **Replay**, **Mark difficult** or **Skip note**. Difficult notes are flagged by you. Skips are neutral. Select a tile to retry. **Save voice settings** stores the map locally, including partial results. Changing your bounds or preset resets the map. Smart range avoids flagged notes when the same pitch class fits in another octave. Transposition suggestions also consider them.
+- Use **Vocals only** to hear the separated singer. Toggle again to restore the previous blend. Moving either slider during solo switches to manual mixing from the solo levels. For instrumental practice set Vocals to zero and Backing to 100%.
+- The curved line joins neighbouring melody targets across gaps of up to 0.32 seconds. Longer rests stay blank. The curve guides your eyes. Only extracted notes count for melody scoring. Use **Show 8s** for a wider view or **Show 5s** for more space per note.
 
 ## Upgrading from 0.1
 
@@ -48,7 +60,7 @@ This uses the key in the current terminal session. It stays out of the frontend 
 1. Choose **Enable mic**, grant browser permission and sing one steady note. The tuner shows the nearest note and how far you are from its centre. One semitone equals 100 cents.
 2. Select **Calibrate range**. The starting baritone preset is G2–D4. Choose a preset or select **Measure low** and hold a comfortable low note until it registers. Repeat for **Measure high**. You can also edit the two notes directly. These are personal practice limits, not a diagnosis of your voice type.
 3. Choose **Find a song → Upload audio or video** and select vocal separation for a mixed recording. Keep the app open during analysis. The library displays progress. Start with a short clip, as CPU analysis can take several minutes. The first pitch analysis also compiles numerical routines. Supported formats include MP3, WAV, M4A, FLAC, MP4, MOV and WebM. Use 1 second to 10 minutes of audio and a file of at most 500 MB.
-4. Open the ready song. Press play and follow the purple bars as they reach the white cursor. Your live pitch appears on the left. Use the original vocal slider to fade the singer while leaving the backing in place. The app mixes down to mono for practice.
+4. Open the ready song. Press play and follow the purple melody line as they reach the white cursor. Your live pitch appears on the left. Use the original vocal slider to fade the singer while leaving the backing in place. The app mixes down to mono for practice.
 5. Start with **Smart range** and **Melody**. Switch to **Harmony** to practise fitting the chord. Use wired headphones to keep the backing out of your mic. If your trace consistently arrives late, increase mic delay compensation in voice settings. Bluetooth response times vary.
 
 ## Retry a phrase

@@ -1,3 +1,4 @@
+import type { MapNotes } from './exercises'
 export type Span = { s: number; e: number; n: number }
 export type Word = { s: number; e: number; text: string }
 export type Line = Word & { words: Word[] }
@@ -30,7 +31,14 @@ export type Attempt = {
   threshold: number
 }
 export type Library = { songs: Track[]; attempts: Attempt[]; ai: boolean; youtube?: boolean }
-export type Profile = { lo: number; hi: number; name: string; threshold: number; latency: number }
+export type Profile = {
+  lo: number
+  hi: number
+  name: string
+  threshold: number
+  latency: number
+  ratings?: MapNotes
+}
 export const presets: Record<string, number[]> = {
   Bass: [40, 60],
   Baritone: [43, 62],
@@ -65,7 +73,9 @@ export function recommend(notes: Span[], p: Profile) {
       (a, { n, s, e }) =>
         a +
         (e - s) *
-          (Math.max(0, p.lo - n - d, n + d - p.hi) ** 2 + 0.002 * (n + d - (p.lo + p.hi) / 2) ** 2),
+          (Math.max(0, p.lo - n - d, n + d - p.hi) ** 2 +
+            (p.ratings?.[n + d] === 'difficult' ? 4 : 0) +
+            0.002 * (n + d - (p.lo + p.hi) / 2) ** 2),
       0,
     ) +
     Math.abs(d) * 0.01
@@ -92,8 +102,10 @@ export function adapt(notes: Span[], p: Profile, mode: Adapt, shift: number) {
   }
   const layers: { n: number; cost: number; prev: number }[][] = []
   for (const [i, v] of notes.entries()) {
-    const candidates = []
+    let candidates: number[] = []
     for (let n = p.lo + mod(v.n - p.lo); n <= p.hi; n += 12) candidates.push(n)
+    const preferred = candidates.filter((n) => p.ratings?.[n] !== 'difficult')
+    if (preferred.length) candidates = preferred
     if (!candidates.length) candidates.push(v.n + 12 * Math.round(((p.hi + p.lo) / 2 - v.n) / 12))
     const before = layers[i - 1]
     layers.push(

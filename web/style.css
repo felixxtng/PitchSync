@@ -1199,3 +1199,168 @@ dialog.finder {
 .finder .choice {
   padding: 12px 15px;
 }
+.stemMix {
+  justify-self: end;
+  gap: 12px;
+}
+.stemMix .control {
+  padding: 9px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.stemMix .fader {
+  display: grid;
+  grid-template-columns: 51px auto 33px;
+  font-size: 12px;
+  line-height: 24px;
+}
+.stemMix .fader input {
+  width: clamp(62px, 7.8vw, 125px);
+  margin: 0;
+}
+.stemMix .fader b {
+  width: auto;
+  text-align: right;
+}
+@media (min-width: 801px) and (max-width: 945px) {
+  .stemMix {
+    flex-direction: column;
+    gap: 1px !important;
+  }
+  .stemMix .control {
+    padding: 4px;
+  }
+}
+@media (max-width: 800px) {
+  .stemMix .fader input {
+    width: 105px;
+  }
+}
+.guideIntro {
+  font-size: 13px;
+}
+.guideIntro svg {
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.guideCard {
+  border-radius: 16px;
+  background: #101313;
+  border: 1px solid #313634;
+  padding: 16px;
+  font-size: 13px;
+}
+.cueNotes {
+  display: flex;
+  gap: 8px;
+  margin: 16px 0;
+}
+.cueNotes b {
+  flex: 1;
+  text-align: center;
+  padding: 12px 0;
+  font: 700 25px Manrope;
+  background: #232627;
+  color: #9aa19d;
+  border-radius: 10px;
+}
+.cueNotes .target {
+  background: var(--green);
+  color: #142218;
+}
+.holdTrack {
+  background: #393d3f;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.holdTrack div {
+  height: 5px;
+  background: var(--green);
+}
+.response {
+  text-align: center;
+  margin-top: 13px;
+  color: #c7cfcb;
+  font-variant-numeric: tabular-nums;
+}
+.guideActions .primary {
+  border-radius: 10px;
+}
+.noteReview small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+.noteTiles {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+  margin: 10px 0;
+}
+.noteTiles button {
+  color: #b1b6ba;
+  background: #25292a;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 7px 0;
+  font-size: 12px;
+}
+.noteTiles button.matched {
+  color: var(--green);
+  background: #233c29;
+}
+.noteTiles button.difficult {
+  color: var(--gold);
+  background: #40311f;
+}
+.noteTiles button.skipped {
+  border: 1px dashed #797e81;
+}
+.noteTiles button.current,
+.noteTiles button:hover {
+  border-color: #cfbbff;
+  color: #fff;
+}
+.dialog:has(.noteReview) {
+  gap: 13px;
+  padding: 24px;
+}
+.dialog:has(.noteReview) .switcher {
+  margin-right: 32px;
+}
+.stemMix .control.enabled,
+.stemMix .control.enabled:hover {
+  background: #24442d;
+  color: var(--green);
+  border-color: #579761;
+}
+.textlink.gold {
+  color: var(--gold);
+}
+@media (max-height: 800px) {
+  .dialog:has(.noteReview) {
+    gap: 10px;
+    padding: 19px 23px;
+  }
+  .dialog:has(.noteReview) h2 {
+    font-size: 21px;
+  }
+  .guideCard {
+    padding: 12px;
+  }
+  .cueNotes {
+    margin: 10px 0;
+  }
+  .cueNotes b {
+    padding: 8px 0;
+  }
+  .noteTiles button {
+    padding: 5px 0;
+  }
+  .dialog:has(.noteReview) .close {
+    top: 11px;
+  }
+  .dialog:has(.noteReview) .guideSave {
+    position: sticky;
+    bottom: 0;
+  }
+}
