@@ -1,5 +1,4 @@
-import { Guide } from './guide'
-import type { Engine } from './audio'
+import { VoiceMap } from './guide'
 import React, { useRef, useState, useEffect } from 'react'
 import {
   Mic,
@@ -40,12 +39,14 @@ export function Home({
   p,
   a,
   open,
+  assess,
   voice,
   library,
 }: {
   p: Profile
   a: MicProps
   open: () => void
+  assess: () => void
   voice: () => void
   library: () => void
 }) {
@@ -147,7 +148,7 @@ export function Home({
             </span>
           </div>
           <Piano lo={p.lo} hi={p.hi} pitch={pitch} />
-          <button className="secondary fill" onClick={voice}>
+          <button className="secondary fill" onClick={assess}>
             <Mic size={16} />
             Calibrate range
           </button>
@@ -160,12 +161,12 @@ export function Home({
   )
 }
 export function VoiceSetup({
-  engine,
+  assess,
   p,
   a,
   save,
 }: {
-  engine: Engine
+  assess: () => void
   p: Profile
   a: MicProps
   save: (p: Profile) => void
@@ -174,7 +175,7 @@ export function VoiceSetup({
     [stage, step] = useState(''),
     [progress, prog] = useState(0)
   const readings = useRef<number[]>([])
-  const [guided, guide] = useState(false)
+
   useEffect(() => {
     if (!stage || !a.mic) return
     if (a.pitch == null) {
@@ -188,36 +189,26 @@ export function VoiceSetup({
     prog(list.length)
     if (list.length >= 12) {
       const n = clamp(Math.round(list.reduce((a, b) => a + b) / list.length), 33, 84)
-      set((prev) => ({ ...prev, ratings: undefined, [stage]: n, name: 'Custom' }))
+      set((prev) => ({ ...prev, [stage]: n, name: 'Custom' }))
       step('')
       prog(0)
       list.length = 0
     }
   }, [a])
-  if (guided)
-    return (
-      <Guide
-        engine={engine}
-        a={a}
-        profile={v}
-        save={save}
-        back={(ratings) => {
-          set({ ...v, ratings })
-          guide(false)
-        }}
-      />
-    )
   return (
     <>
       <h2>Voice settings</h2>
-      <button className="choice selected" disabled={!!stage || v.hi <= v.lo} onClick={() => guide(true)}>
-        <b>Guided calibration →</b>
-        <span>
-          Hear chords and sing back one note at a time. {Object.keys(v.ratings ?? {}).length} of{' '}
-          {Math.max(0, v.hi - v.lo + 1)} notes reviewed.
-        </span>
+      <button className="choice selected" onClick={assess}>
+        <b>Calibrate range →</b>
+        <span>Follow a 60-second voice check. No preset needed.</span>
       </button>
-      <small>Set comfortable limits below. Changing them resets the note map.</small>
+      {p.accuracy && (
+        <>
+          <b>Pitch accuracy</b>
+          <VoiceMap map={p.accuracy} />
+        </>
+      )}
+      <small>Optional manual settings</small>
       <label>
         Voice preset
         <select
@@ -225,7 +216,7 @@ export function VoiceSetup({
           onChange={(e) => {
             const name = e.target.value
             const [lo, hi] = presets[name] ?? [v.lo, v.hi]
-            set({ ...v, ratings: undefined, name, lo, hi })
+            set({ ...v, name, lo, hi })
           }}
         >
           {[...Object.keys(presets), 'Custom'].map((x) => (
@@ -239,10 +230,7 @@ export function VoiceSetup({
           <div key={k}>
             <label>
               {k === 'lo' ? 'Low' : 'High'} note
-              <select
-                value={v[k]}
-                onChange={(e) => set({ ...v, ratings: undefined, [k]: +e.target.value, name: 'Custom' })}
-              >
+              <select value={v[k]} onChange={(e) => set({ ...v, [k]: +e.target.value, name: 'Custom' })}>
                 {Array.from({ length: 52 }, (_, i) => (
                   <option key={i} value={i + 33}>
                     {name(i + 33)}
@@ -294,7 +282,11 @@ export function VoiceSetup({
         />
       </label>
       {v.hi <= v.lo && <p className="error">Select a high note above your low note.</p>}
-      <button className="primary fill" disabled={v.hi <= v.lo || !!stage} onClick={() => save(v)}>
+      <button
+        className="primary fill"
+        disabled={v.hi <= v.lo || !!stage}
+        onClick={() => save({ ...v, accuracy: p.accuracy })}
+      >
         <Check size={17} />
         Save voice settings
       </button>

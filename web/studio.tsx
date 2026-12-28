@@ -12,6 +12,7 @@ import {
   Info,
   ChartNoAxesCombined,
 } from 'lucide-react'
+import { learn as recordPitch, type History } from './assessment'
 import { Engine } from './audio'
 import {
   Profile,
@@ -40,11 +41,12 @@ type Props = {
   engine: Engine
   a: MicProps
   back: () => void
+  learn: (map: History) => void
   save: (a: Attempt) => void
   fail: (e: unknown) => void
   report: () => void
 }
-export default function Studio({ initial, s, p, engine, a, back, save, fail, report }: Props) {
+export default function Studio({ initial, s, p, engine, a, back, save, learn, fail, report }: Props) {
   const [song, change] = useState(s),
     [mode, scoring] = useState<Mode>(initial?.mode ?? 'Melody'),
     [adaptation, fit] = useState<Adapt>(initial?.adaptation ?? 'Smart')
@@ -68,6 +70,7 @@ export default function Studio({ initial, s, p, engine, a, back, save, fail, rep
     [delay, setDelay] = useState(0),
     [result, setResult] = useState<Attempt | null>(null)
   const [notice, explain] = useState(false)
+  const recent = useRef<History>({})
   const stats = useRef(new Score()),
     trace = useRef<Point[]>([]),
     start = useRef(0),
@@ -95,6 +98,7 @@ export default function Studio({ initial, s, p, engine, a, back, save, fail, rep
             ? 'Sing higher'
             : 'Sing lower'
   function reset(at: number) {
+    recent.current = {}
     stats.current = new Score()
     trace.current = []
     last.current = start.current = at
@@ -114,6 +118,7 @@ export default function Studio({ initial, s, p, engine, a, back, save, fail, rep
         threshold: p.threshold,
       }
       setResult(attempt)
+      if (mode === 'Melody') learn(recent.current)
       save(attempt)
     }
     reset(at)
@@ -215,6 +220,7 @@ export default function Studio({ initial, s, p, engine, a, back, save, fail, rep
       last.current = time
       const { options } = targets(time)
       const delta = n == null ? null : cents(n, options)
+      if (mode === 'Melody' && n != null && delta != null) recordPitch(recent.current, n, delta)
       stats.current.push(options.length > 0, delta, p.threshold)
       if (n != null) {
         const pts = trace.current

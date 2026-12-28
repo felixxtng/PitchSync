@@ -1,16 +1,22 @@
-# PitchSync 0.3
+# PitchSync 0.4
 
 A laptop singing studio for local audio. Start with headphones and a short MP3 or WAV you have permission to process. The microphone works without a song. No account, paid API or separate upload of your voice is needed.
 
-## Updating from 0.2
+## Updating from 0.2 or 0.3
 
 Stop PitchSync with Ctrl+C. From the cloned repository, run `git pull --ff-only`, then `bash start.sh`. Reload the tab. No new dependencies or song analysis are required. A song imported using quick analysis needs a fresh full import to enable separate vocal and backing controls.
 
-### Guided practice
+### One-minute voice check
 
-- Open **Calibrate range → Guided calibration**. Set your low and high notes before starting. PitchSync covers each semitone within these bounds, starting with chords near the middle. You can keep the old two-note measurement if you prefer.
-- Wear headphones. Listen to the chord and the highlighted example, then sing that individual note on “ah” in the indicated octave. The microphone ignores the example and allows a short pause before listening. Hold within your cents tolerance for 0.45 seconds to advance. Leftover notes are tested individually.
-- Use **Replay**, **Mark difficult** or **Skip note**. Difficult notes are flagged by you. Skips are neutral. Select a tile to retry. **Save voice settings** stores the map locally, including partial results. Changing your bounds or preset resets the map. Smart range avoids flagged notes when the same pitch class fits in another octave. Transposition suggestions also consider them.
+- Open **Calibrate range → Start voice check**. Wear headphones and allow mic access. Hum somewhere easy for six seconds. PitchSync uses the middle pitch of your hum as a starting point. If it hears too little, it uses the middle of your saved range.
+- Listen to each example. Follow the purple line with your voice in green as the guide plays again more softly. Alternate between slides and individual steps. Take a breath or leave out a note whenever you need to. Nothing waits for a perfect match.
+- The check saves your estimated range and pitch accuracy locally. It uses the central 94% of pitches heard during your turns, ignoring the demonstrations, initial hum and silence. This estimates what you sang today. It cannot determine how comfortable those notes felt. Fewer than two seconds of singing leaves your profile unchanged. Too little variation keeps your previous range.
+- Accuracy shows how often you sang within half a semitone of the guide in each part of the tested range. A dash means too little singing to estimate it. This is separate from your song scoring tolerance. The check compares the actual octave. Songs allow octave matches.
+- **Voice settings** shows the current breakdown. Completed Melody takes update the pitch history in the octave you sang. Harmony takes leave it alone. Older results have limited weight so improvements can show up. Checking your voice again replaces the pitch history when enough singing is detected. Neither poor results nor old difficulty flags cause Smart range to avoid a note. The range limits still guide octave choices.
+- Close the check early to discard it. Manual limits, presets, pitch tolerance and microphone delay are available through **Voice settings**.
+
+### Song controls
+
 - Use **Vocals only** to hear the separated singer. Toggle again to restore the previous blend. Moving either slider during solo switches to manual mixing from the solo levels. For instrumental practice set Vocals to zero and Backing to 100%.
 - The curved line joins neighbouring melody targets across gaps of up to 0.32 seconds. Longer rests stay blank. The curve guides your eyes. Only extracted notes count for melody scoring. Use **Show 8s** for a wider view or **Show 5s** for more space per note.
 
@@ -57,10 +63,10 @@ This uses the key in the current terminal session. It stays out of the frontend 
 
 ## First practice
 
-1. Choose **Enable mic**, grant browser permission and sing one steady note. The tuner shows the nearest note and how far you are from its centre. One semitone equals 100 cents.
-2. Select **Calibrate range**. The starting baritone preset is G2–D4. Choose a preset or select **Measure low** and hold a comfortable low note until it registers. Repeat for **Measure high**. You can also edit the two notes directly. These are personal practice limits, not a diagnosis of your voice type.
+1. Choose **Calibrate range → Start voice check** and allow microphone access. Hum, listen and sing along. You can start without knowing your voice type.
+2. Choose **Enable mic** for song practice. The live tuner also works without a song.
 3. Choose **Find a song → Upload audio or video** and select vocal separation for a mixed recording. Keep the app open during analysis. The library displays progress. Start with a short clip, as CPU analysis can take several minutes. The first pitch analysis also compiles numerical routines. Supported formats include MP3, WAV, M4A, FLAC, MP4, MOV and WebM. Use 1 second to 10 minutes of audio and a file of at most 500 MB.
-4. Open the ready song. Press play and follow the purple melody line as they reach the white cursor. Your live pitch appears on the left. Use the original vocal slider to fade the singer while leaving the backing in place. The app mixes down to mono for practice.
+4. Open the ready song. Press play and follow the purple melody line as it reaches the white cursor. Your live pitch appears on the left. Use the original vocal slider to fade the singer while leaving the backing in place. The app mixes down to mono for practice.
 5. Start with **Smart range** and **Melody**. Switch to **Harmony** to practise fitting the chord. Use wired headphones to keep the backing out of your mic. If your trace consistently arrives late, increase mic delay compensation in voice settings. Bluetooth response times vary.
 
 ## Retry a phrase
@@ -87,7 +93,7 @@ This uses the key in the current terminal session. It stays out of the frontend 
 
 - The server binds only to 127.0.0.1. Microphone samples are analysed in a browser AudioWorklet and discarded. Only take summaries are sent to the local server. Audio analysis does not need an API key, account or cloud inference.
 - The local library defaults to `~/.pitchsync/`. It stores a SQLite database, timed analysis and a two-channel practice file holding mono mix and isolated vocal, about 21 MB per minute. The uploaded source copy is removed after processing. Remove a song with the library trash button to delete the app's copy and its attempts. Your original file is untouched.
-- Voice settings live in the browser's local storage. Model weights stay in the Torch and Whisper caches. If the weights are missing the libraries may download them again. Setup with the AI flag preloads them. Set `PITCHSYNC_HOME` before startup to choose another library folder.
+- Voice settings and per-note accuracy counts live in the browser's local storage. Model weights stay in the Torch and Whisper caches. If the weights are missing the libraries may download them again. Setup with the AI flag preloads them. Set `PITCHSYNC_HOME` before startup to choose another library folder.
 - Vocal separation can leave bleed. Whisper can miss lyrics or invent words, especially in instrumental sections. Melody analysis follows one predominant voice. Chord and key estimates use major/minor templates and a single global key, so complex chords, key changes, harmonies, slides and dense mixes can produce wrong targets. This is a practice aid.
 - If your mic is silent, check Chrome site permissions and **System Settings → Privacy & Security → Microphone**. Use the local address above. Check the selected input in macOS Sound settings. Enable the mic again after changing devices.
 - If analysis fails, check the terminal, free disk space and internet access for the initial model installation. Remove the failed entry and re-import. A quick import is useful for testing without model files. After moving the folder between machines, create a fresh virtual environment by extracting a new copy and running setup there.
@@ -109,6 +115,7 @@ For frontend hot reload, keep the backend running and start `npm run dev` in ano
 
 - `web/public/pitch.js` contains the real-time pitch detector.
 - `web/audio.ts` handles mic access, buffering, mixing and playback time.
+- `web/assessment.ts` contains voice check timing, range estimates and practice history.
 - `web/music.ts` contains range adaptation, LRC parsing and scoring.
 - `web/studio.tsx` and `web/visuals.tsx` control practice and graph drawing.
 - `backend/analysis.py` processes the audio. `backend/server.py` manages the library and API.

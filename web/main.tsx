@@ -15,6 +15,8 @@ import {
 import { MicButton, Home, VoiceSetup, Importer } from './components'
 import { Song, Library, Profile, Attempt, stamp } from './music'
 import { Engine, api } from './audio'
+import { Guide } from './guide'
+import { mergePractice } from './assessment'
 import Studio from './studio'
 import './style.css'
 
@@ -23,9 +25,23 @@ const defaultVoice: Profile = { name: 'Baritone', lo: 43, hi: 62, threshold: 25,
 const pages = ['Studio', 'Library', 'Progress']
 function App() {
   const [data, update] = useState<Library>({ songs: [], attempts: [], ai: false })
-  const [p, profile] = useState<Profile>(
-    () => JSON.parse(localStorage.getItem('profile') || 'null') ?? defaultVoice,
-  )
+  const [p, profile] = useState<Profile>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('profile') || 'null')
+      if (saved) delete saved.ratings
+      return saved ?? defaultVoice
+    } catch {
+      return defaultVoice
+    }
+  })
+  function storeProfile(v: Profile) {
+    profile(v)
+    try {
+      localStorage.setItem('profile', JSON.stringify(v))
+    } catch {
+      warn('Browser storage is unavailable. Voice changes will only last until you reload.')
+    }
+  }
   const [take, repeat] = useState<Attempt>()
   const [page, navigate] = useState('Studio'),
     [modal, show] = useState(''),
@@ -191,6 +207,7 @@ function App() {
               a={a}
               engine={engine}
               save={save}
+              learn={(recent) => storeProfile(mergePractice(p, recent))}
               fail={fail}
               back={() => go('Library')}
               report={() => go('Progress')}
@@ -200,6 +217,7 @@ function App() {
               p={p}
               a={a}
               voice={() => show('voice')}
+              assess={() => show('assess')}
               open={() => importSong()}
               library={() => go('Library')}
             />
@@ -347,7 +365,7 @@ function App() {
       </main>
       {modal && (
         <dialog
-          className={modal === 'import' ? 'finder' : ''}
+          className={modal === 'import' ? 'finder' : modal === 'assess' ? 'assess' : ''}
           ref={dialog}
           onCancel={() => show('')}
           onClick={(e) => {
@@ -358,14 +376,21 @@ function App() {
             <button title="Close" className="icon close" onClick={() => show('')}>
               <X size={19} />
             </button>
-            {modal === 'voice' ? (
-              <VoiceSetup
+            {modal === 'assess' ? (
+              <Guide
                 engine={engine}
+                p={p}
+                save={storeProfile}
+                close={() => show('')}
+                resetMic={() => hear({ pitch: null, level: 0, mic: false })}
+              />
+            ) : modal === 'voice' ? (
+              <VoiceSetup
+                assess={() => show('assess')}
                 p={p}
                 a={a}
                 save={(v) => {
-                  profile(v)
-                  localStorage.setItem('profile', JSON.stringify(v))
+                  storeProfile(v)
                   show('')
                 }}
               />

@@ -1,48 +1,108 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { exercises, Hold, contour, mixGains } from '../web/exercises'
+import { contour, mixGains } from '../web/exercises'
 import { adapt, Profile, recommend } from '../web/music'
 
-test('each range includes every pitch exactly once with in-range triads or single examples', () => {
-  for (let lo = 33; lo < 84; lo++)
-    for (let hi = lo + 1; hi <= 84; hi++) {
-      const cues = exercises(lo, hi)
-      assert.deepEqual(
-        cues.map((v) => v.target).sort((a, b) => a - b),
-        Array.from({ length: hi - lo + 1 }, (_, i) => i + lo),
-      )
-      for (const { target, group } of cues) {
-        assert.ok(group.includes(target) && group.every((n) => n >= lo && n <= hi))
-        if (group.length > 1)
-          assert.ok(group[2] - group[0] === 7 && [3, 4].includes(group[1] - group[0]))
-      }
-    }
+import {
+  Assessment,
+  phase,
+  plan,
+  target,
+  observe,
+  learn,
+  mergePractice,
+  regions,
+  type History,
+} from '../web/assessment'
+
+const user: Profile = { name: 'Custom', lo: 39, hi: 63, threshold: 25, latency: 60 }
+test('60 seconds progress without voice, skipped notes or retries', () => {
+  const test = new Assessment(user)
+  for (let i = 0; i < 2400; i++) test.sample(i / 40, null)
+  assert.equal(test.result(), null)
+  assert.equal(phase(0).kind, 'hum')
+  assert.equal(phase(59.99).kind, 'rest')
+  assert.equal(phase(60).kind, 'done')
+  for (let i = 0; i < 6; i++) {
+    const t = 6 + i * 9
+    assert.equal(phase(t).kind, 'listen')
+    assert.equal(phase(t + 2).kind, 'ready')
+    assert.equal(phase(t + 2.3).kind, 'sing')
+    assert.equal(phase(t + 8.5).kind, 'rest')
+  }
 })
-test('only a steady exact-register match advances the guide', () => {
-  const h = new Hold()
-  for (let i = 0; i < 30; i++) assert.equal(h.sample(i * 0.025, 69, 57, 25), 0)
-  assert.equal(h.sample(1, 57, 57, 25), 0)
-  assert.ok(h.sample(1.08, 57, 57, 25) > 0)
-  assert.equal(h.sample(1.1, null, 57, 25), 0)
-  assert.equal(h.sample(1.12, 57.3, 57, 25), 0)
-  for (let i = 0; i < 19; i++) h.sample(2 + i * 0.025, 57.2, 57, 25)
-  assert.equal(h.sample(2.5, 57, 57, 25), 1)
-  assert.equal(h.sample(3, 57, 57, 25), 0)
+test('natural hum centres glides and steps even outside the preset', () => {
+  const test = new Assessment(user)
+  for (let i = 0; i < 200; i++) test.sample(i / 40, i % 10 ? 66 : 45)
+  test.prepare()
+  assert.equal(target(test.paths[0], 0), 66)
+  assert.equal(target(test.paths[0], 1 / 3), 71)
+  assert.equal(target(test.paths[0], 2 / 3), 61)
+  assert.equal(target(test.paths[1], 0.5), 66)
+  for (let n = 33; n <= 84; n++)
+    for (const piece of plan(n).flat())
+      assert.ok(piece.a >= 33 && piece.a <= 84 && piece.b >= 33 && piece.b <= 84)
 })
-test('avoid a difficult pitch when a same-key alternative fits', () => {
-  const profile: Profile = {
+test('measured endpoints use sung pitch, reject brief outliers and ignore playback, silence and rests', () => {
+  const test = new Assessment(user)
+  for (let i = 0; i < 2400; i++) {
+    const t = i / 40
+    test.sample(
+      t,
+      phase(t).kind !== 'sing' ? 80 : i % 100 === 0 ? 33 : i % 3 === 0 ? null : i % 2 ? 45 : 61,
+    )
+  }
+  const out = test.result()!
+  assert.ok(out.measured)
+  assert.deepEqual([out.profile.lo, out.profile.hi], [45, 61])
+  assert.equal(
+    Object.values(test.accuracy).reduce((a, b) => a + b.count, 0),
+    test.heard.length,
+  )
+})
+test('singing one pitch off target gives evidence and preserves previous range', () => {
+  const test = new Assessment(user)
+  for (let i = 0; i < 2400; i++) test.sample(i / 40, 48)
+  const out = test.result()!
+  assert.equal(out.measured, false)
+  assert.equal(out.profile.lo, user.lo)
+  assert.ok(regions(test.accuracy).some((v) => v.percent === 0))
+})
+test('pitch map recognises a weak middle and learns from later practice in the sung octave', () => {
+  const map: History = {},
+    recent: History = {}
+  for (let i = 0; i < 40; i++) {
+    observe(map, 45, 45.45)
+    observe(map, 52, 51)
+    observe(map, 59, 59)
+    learn(recent, 52.1, 10)
+  }
+  assert.deepEqual(
+    regions(map).map((v) => v.percent),
+    [100, 0, 100],
+  )
+  const updated = mergePractice({ ...user, accuracy: map }, recent)
+  assert.deepEqual(
+    regions(updated.accuracy!).map((v) => v.percent),
+    [100, 50, 100],
+  )
+  assert.equal(map[52].close, 0)
+  assert.deepEqual(
+    regions({ 46: { count: 1, close: 0 } }).map((v) => v.percent),
+    [null, null, null],
+  )
+})
+test('neither weak results nor old flags remove a note from training', () => {
+  const p = {
+    ...user,
     lo: 43,
     hi: 62,
-    name: 'Custom',
-    latency: 0,
-    threshold: 25,
     ratings: { 55: 'difficult' },
+    accuracy: { 55: { count: 80, close: 0 } },
   }
-  const single = [{ n: 55, s: 0, e: 1 }]
-  assert.equal(adapt(single, profile, 'Smart', 0)[0].n, 43)
-  assert.notEqual(recommend(single, profile), 0)
-  assert.equal(adapt(single, { ...profile, lo: 51 }, 'Smart', 0)[0].n, 55)
-  assert.equal(adapt(single, profile, 'Transpose', 0)[0].n, 55)
+  const notes = [{ s: 0, e: 1, n: 55 }]
+  assert.equal(adapt(notes, p, 'Smart', 0)[0].n, 55)
+  assert.equal(recommend(notes, p), recommend(notes, { ...user, lo: 43, hi: 62 }))
 })
 test('mix, vocal solo, backing solo, silence and intermediate blends', () => {
   for (const [v, b] of [
@@ -75,4 +135,27 @@ test('guide joins nearby notes and preserves quiet gaps and note centres', () =>
   })
   assert.equal(line[2].to, 0.65)
   assert.equal(line[3].from, 1.5)
+})
+
+test('accurate assessment scores all three regions even with breaks', () => {
+  const test = new Assessment(user)
+  const example = plan(51)
+  for (let i = 0; i < 2400; i++) {
+    const t = i / 40
+    const { kind, x, index } = phase(t)
+    test.sample(
+      t,
+      kind === 'hum' ? 51 : kind === 'sing' && i % 4 !== 0 ? target(example[index], x) : null,
+    )
+  }
+  assert.deepEqual(
+    regions(test.result()!.profile.accuracy!).map((v) => v.percent),
+    [100, 100, 100],
+  )
+})
+test('a voice heard only during examples cannot replace a profile', () => {
+  const test = new Assessment(user)
+  for (let i = 0; i < 2400; i++) test.sample(i / 40, phase(i / 40).kind === 'listen' ? 52 : null)
+  assert.equal(test.result(), null)
+  assert.deepEqual(test.accuracy, {})
 })

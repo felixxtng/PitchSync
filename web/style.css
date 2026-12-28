@@ -1236,131 +1236,194 @@ dialog.finder {
     width: 105px;
   }
 }
-.guideIntro {
-  font-size: 13px;
-}
-.guideIntro svg {
-  vertical-align: middle;
-  margin-right: 4px;
-}
-.guideCard {
-  border-radius: 16px;
-  background: #101313;
-  border: 1px solid #313634;
-  padding: 16px;
-  font-size: 13px;
-}
-.cueNotes {
-  display: flex;
-  gap: 8px;
-  margin: 16px 0;
-}
-.cueNotes b {
-  flex: 1;
-  text-align: center;
-  padding: 12px 0;
-  font: 700 25px Manrope;
-  background: #232627;
-  color: #9aa19d;
-  border-radius: 10px;
-}
-.cueNotes .target {
-  background: var(--green);
-  color: #142218;
-}
-.holdTrack {
-  background: #393d3f;
-  border-radius: 4px;
-  overflow: hidden;
-}
-.holdTrack div {
-  height: 5px;
-  background: var(--green);
-}
-.response {
-  text-align: center;
-  margin-top: 13px;
-  color: #c7cfcb;
-  font-variant-numeric: tabular-nums;
-}
-.guideActions .primary {
-  border-radius: 10px;
-}
-.noteReview small {
-  font-size: 12px;
-  line-height: 1.45;
-}
-.noteTiles {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 5px;
-  margin: 10px 0;
-}
-.noteTiles button {
-  color: #b1b6ba;
-  background: #25292a;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  padding: 7px 0;
-  font-size: 12px;
-}
-.noteTiles button.matched {
-  color: var(--green);
-  background: #233c29;
-}
-.noteTiles button.difficult {
-  color: var(--gold);
-  background: #40311f;
-}
-.noteTiles button.skipped {
-  border: 1px dashed #797e81;
-}
-.noteTiles button.current,
-.noteTiles button:hover {
-  border-color: #cfbbff;
-  color: #fff;
-}
-.dialog:has(.noteReview) {
-  gap: 13px;
-  padding: 24px;
-}
-.dialog:has(.noteReview) .switcher {
-  margin-right: 32px;
-}
 .stemMix .control.enabled,
 .stemMix .control.enabled:hover {
   background: #24442d;
   color: var(--green);
   border-color: #579761;
 }
-.textlink.gold {
-  color: var(--gold);
+body:has(dialog.assess[open]) {
+  overflow: hidden;
 }
-@media (max-height: 800px) {
-  .dialog:has(.noteReview) {
-    gap: 10px;
-    padding: 19px 23px;
+dialog.assess {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: radial-gradient(ellipse at top, #172823, transparent 60%), #101213;
+}
+.assess .dialog {
+  min-height: 100%;
+  place-items: center;
+  padding: 48px 6vw;
+}
+.assess .close {
+  z-index: 1;
+}
+.voiceStart {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 18px;
+  width: min(510px, 100%);
+}
+.voiceStart > svg,
+.voiceStart > strong,
+.voiceStart > small,
+.voiceRun small {
+  color: var(--green);
+}
+.voiceStart > strong {
+  font-size: 30px;
+}
+.voiceStart > small,
+.voiceRun small {
+  letter-spacing: 0.16em;
+  font-size: 12px;
+  font-weight: 650;
+}
+.voiceStart > span {
+  font-size: 13px;
+  color: var(--muted);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.voiceStart .big {
+  margin-top: 8px;
+  min-width: 230px;
+}
+.assess h2 {
+  font-size: clamp(28px, 3.6vw, 52px);
+  line-height: 1.16;
+  letter-spacing: -0.045em;
+  justify-content: center;
+}
+.assess p {
+  margin: 0;
+  color: #bec4c2;
+  line-height: 1.6;
+  font-size: 16px;
+}
+.assess p.error {
+  color: #ffafa9;
+}
+.voiceRun {
+  width: min(1180px, 100%);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.voiceRun .voiceMeter {
+  margin: 15px 0 4vh;
+}
+.voiceRun p {
+  margin: 10px 0 4vh;
+}
+.traceBox {
+  position: relative;
+  background: #181b1c;
+  border: 1px solid #343937;
+  border-radius: 20px;
+  padding: 0;
+}
+.traceBox svg {
+  width: 100%;
+  height: clamp(190px, 49vh, 600px);
+  display: block;
+  border-radius: inherit;
+}
+.traceBox path {
+  vector-effect: non-scaling-stroke;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.traceBox i {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  height: 14px;
+  width: 14px;
+  background: var(--green);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 6px #a2f69726,
+    0 0 25px #a2f69770;
+}
+.traceFoot {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  margin-top: 22px;
+  color: #c4cac7;
+  font-size: 15px;
+  min-height: 25px;
+}
+.traceFoot span:before {
+  content: '';
+  display: inline-block;
+  width: 22px;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--lav);
+  vertical-align: middle;
+  margin-right: 9px;
+}
+.traceFoot span + span:before {
+  background: var(--green);
+}
+.traceFoot b {
+  margin-left: auto;
+  color: var(--green);
+  font-size: 18px;
+}
+.voiceMap {
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: #17191a;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(3, 1fr);
+  text-align: left;
+  width: 100%;
+}
+.voiceMap span {
+  color: #b7bcbc;
+  font-size: 13px;
+}
+.voiceMap strong {
+  display: block;
+  font-size: 21px;
+  margin: 6px 0 10px;
+}
+.voiceMeter {
+  height: 5px;
+  background: #373d3b;
+  border-radius: 5px;
+  overflow: hidden;
+}
+.voiceMeter i {
+  height: 100%;
+  display: block;
+  background: var(--green);
+  border-radius: inherit;
+}
+.voiceMap small {
+  grid-column: 1/-1;
+  line-height: 1.45;
+}
+@media (max-height: 680px) {
+  .assess .dialog {
+    padding-block: 32px;
   }
-  .dialog:has(.noteReview) h2 {
-    font-size: 21px;
+  .traceBox svg {
+    height: 42vh;
   }
-  .guideCard {
-    padding: 12px;
-  }
-  .cueNotes {
-    margin: 10px 0;
-  }
-  .cueNotes b {
-    padding: 8px 0;
-  }
-  .noteTiles button {
-    padding: 5px 0;
-  }
-  .dialog:has(.noteReview) .close {
-    top: 11px;
-  }
-  .dialog:has(.noteReview) .guideSave {
-    position: sticky;
-    bottom: 0;
+  .voiceStart {
+    gap: 12px;
   }
 }
