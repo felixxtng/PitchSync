@@ -1,40 +1,16 @@
-# PitchSync 0.5
+# PitchSync
 
-A laptop singing studio for local audio. Start with headphones and a short MP3 or WAV you have permission to process. The microphone works without a song. No account, paid API or separate upload of your voice is needed.
+Practise singing on your Mac with live pitch feedback. Follow the singer, try a harmony or loop a tricky phrase while you adjust the vocal and backing levels.
 
-## Updating from 0.2–0.4
+![PitchSync Studio with song search, live tuner and vocal range keyboard](docs/images/studio.png)
 
-Stop PitchSync with Ctrl+C. From the cloned repository, run `git pull --ff-only`, then `bash start.sh`. Reload the tab. No new dependencies are required. When you open an older song, the app rebuilds its pitch line and chords locally once. It preserves your lyrics and practice history.
+[Install on Mac](#first-launch-on-an-apple-silicon-mac) · [Update](#updating-pitchsync) · [Check your range](#check-your-range) · [Follow the pitch line](#follow-the-pitch-line) · [Loop a phrase](#retry-a-phrase)
 
-### Following the singer and the chords
-
-- For new songs, choose **Vocal separation + lyrics**. Demucs isolates the singer for pitch tracking. The chord detector uses bass and other instruments, excluding drums and vocals. Older full imports reuse the saved vocal and filter percussion from the remaining backing.
-- **Quick analysis** uses the mixed audio. If an instrument dominates the line, click **Separate vocals** in the studio. This runs Demucs on the saved mono mix, keeps any lyrics and enables vocal solo. Use a full import of the original stereo file for automatic transcription or if separation is poor. If needed, install the models first with `bash setup.sh --ai`.
-- The purple line follows measured vocal pitch at 10 ms intervals. A single note can rise, fall or wobble. Follow the purple band in **Melody** to stay within your chosen tolerance. Your live trace changes colour with the distance from the guide. The vertical gap and signed cents show how far to move. Gaps in the line indicate rests or uncertain pitch. Brief dropouts are joined only when neighbouring pitches agree.
-- Chord names above the graph show the current and upcoming harmony. Empty sections mean no confident triad. **Harmony** accepts chord tones and can fall back to the key. The purple line continues to show the singer.
-- Melody scoring now follows the changing pitch, so the timing of bends and vibrato matters. Previous scores used whole notes. Compare new attempts with other attempts made on this version.
-
-### One-minute voice check
-
-- Open **Calibrate range → Start voice check**. Wear headphones and allow mic access. Hum somewhere easy for six seconds. PitchSync uses the middle pitch of your hum as a starting point. If it hears too little, it uses the middle of your saved range.
-- Listen to each example. Follow the purple line with your voice in green as the guide plays again more softly. Alternate between slides and individual steps. Take a breath or leave out a note whenever you need to. Nothing waits for a perfect match.
-- The check saves your estimated range and pitch accuracy locally. It uses the central 94% of pitches heard during your turns, ignoring the demonstrations, initial hum and silence. This estimates what you sang today. It cannot determine how comfortable those notes felt. Fewer than two seconds of singing leaves your profile unchanged. Too little variation keeps your previous range.
-- Accuracy shows how often you sang within half a semitone of the guide in each part of the tested range. A dash means too little singing to estimate it. This is separate from your song scoring tolerance. The check compares the actual octave. Songs allow octave matches.
-- **Voice settings** shows the current breakdown. Completed Melody takes update the pitch history in the octave you sang. Harmony takes leave it alone. Older results have limited weight so improvements can show up. Checking your voice again replaces the pitch history when enough singing is detected. Neither poor results nor old difficulty flags cause Smart range to avoid a note. The range limits still guide octave choices.
-- Close the check early to discard it. Manual limits, presets, pitch tolerance and microphone delay are available through **Voice settings**.
-
-### Song controls
-
-- Use **Vocals only** to hear the separated singer. Toggle again to restore the previous blend. Moving either slider during solo switches to manual mixing from the solo levels. For instrumental practice set Vocals to zero and Backing to 100%.
-- Use **Show 8s** for a wider view or **Show 5s** for more space per note.
-
-## Upgrading from 0.1
-
-Stop the running server with **Ctrl+C**. Extract this release separately and run the setup in its own folder. The same macOS user will see the existing library and scores by default. If you set a custom PITCHSYNC_HOME, use that folder again. The browser profile stays available on the same address. No new API key is required for the Songs tab or local practice.
+PitchSync analyses recordings on your laptop. You can use the microphone without a song, and you never need to upload a recording of your voice. The examples below use a synthetic vocal exercise and a virtual microphone in the running app.
 
 ## First launch on an Apple Silicon Mac
 
-1. Extract the ZIP. In VS Code, select **File → Open Folder** and choose the folder containing this README, setup.sh and start.sh.
+1. Clone this repository or extract the ZIP. In VS Code, select **File → Open Folder** and choose the folder containing this README, setup.sh and start.sh.
 2. Open **Terminal → New Terminal**. With [Homebrew](https://brew.sh/) installed, run these commands in the project folder.
 
 ```bash
@@ -47,7 +23,43 @@ The installer creates a private Python environment here, installs the analysis p
 
 **Open [PitchSync](http://127.0.0.1:8712)** in Chrome if the browser does not open automatically. Leave the terminal running. Use **Ctrl+C** to stop. On later launches, run only `bash start.sh` from this directory.
 
-**Lighter setup** — Run `bash setup.sh` without the AI flag, then `bash start.sh`. This gives you the tuner, full-mix pitch estimates, timed lyric import and all practice controls except separate vocal volume. Run setup with the AI flag later, restart and import the song again for separated audio and automatic lyrics.
+**Lighter setup** — Run `bash setup.sh` without the AI flag, then `bash start.sh`. This gives you the tuner, full-mix pitch estimates, timed lyric import and all practice controls except separate vocal volume. Run setup with the AI flag later, restart and choose **Separate vocals** on an existing song. For automatic lyrics, import the original recording with **Vocal separation + lyrics**.
+
+## Updating PitchSync
+
+### From 0.2 through 0.4
+
+Stop PitchSync with Ctrl+C. From the cloned repository, run `git pull --ff-only`, then `bash start.sh`. Reload the tab. No new dependencies are required. When you open an older song, the app rebuilds its pitch line and chords locally once. It preserves your lyrics and practice history.
+
+### From 0.1
+
+Stop the running server with **Ctrl+C**. Extract this release separately and run the setup in its own folder. The same macOS user will see the existing library and scores by default. If you set a custom PITCHSYNC_HOME, use that folder again. The browser profile stays available on the same address. No new API key is required for the Songs tab or local practice.
+
+## First practice
+
+1. Choose **Calibrate range → Start voice check** and allow microphone access. Hum, listen and sing along. You can start without knowing your voice type.
+2. Choose **Enable mic** for song practice. The live tuner also works without a song.
+3. Choose **Find a song → Upload audio or video** and select vocal separation for a mixed recording. Keep the app open during analysis. The library displays progress. Start with a short clip, as CPU analysis can take several minutes. Supported formats include MP3, WAV, M4A, FLAC, MP4, MOV and WebM. Use 1 second to 10 minutes of audio and a file of at most 500 MB.
+4. Open the ready song. Press play and follow the purple melody line as it reaches the white cursor. Your live pitch appears on the left. Use the original vocal slider to fade the singer while leaving the backing in place. The app mixes down to mono for practice.
+5. Start with **Smart range** and **Melody**. Switch to **Harmony** to practise fitting the chord. Use wired headphones to keep the backing out of your mic. If your trace consistently arrives late, increase mic delay compensation in voice settings. Bluetooth response times vary.
+
+## Check your range
+
+- Open **Calibrate range → Start voice check**. Wear headphones and allow mic access. Hum somewhere easy for six seconds. PitchSync uses the middle pitch of your hum as a starting point. If it hears too little, it uses the middle of your saved range.
+- Listen to each example. Follow the purple line with your voice in green as the guide plays again more softly. Alternate between slides and individual steps. Take a breath or leave out a note whenever you need to. Nothing waits for a perfect match.
+![Voice check with a rising and falling purple guide and a green microphone trace](docs/images/voice-check.png)
+
+**Example** — The green line stays near one pitch as the purple guide drops below it. Follow the guide down if it feels comfortable. The check moves on even if you miss the slide.
+
+<details>
+<summary>How PitchSync estimates your range and learns from practice</summary>
+
+- The check saves your estimated range and pitch accuracy locally. It uses the central 94% of pitches heard during your turns, ignoring the demonstrations, initial hum and silence. This estimates what you sang today. It cannot determine how comfortable those notes felt. Fewer than two seconds of singing leaves your profile unchanged. Too little variation keeps your previous range.
+- Accuracy shows how often you sang within half a semitone of the guide in each part of the tested range. A dash means too little singing to estimate it. This is separate from your song scoring tolerance. The check compares the actual octave. Songs allow octave matches.
+- **Voice settings** shows the current breakdown. Completed Melody takes update the pitch history in the octave you sang. Harmony takes leave it alone. Older results have limited weight so improvements can show up. Checking your voice again replaces the pitch history when enough singing is detected. Neither poor results nor old difficulty flags cause Smart range to avoid a note. The range limits still guide octave choices.
+- Close the check early to discard it. Manual limits, presets, pitch tolerance and microphone delay are available through **Voice settings**.
+
+</details>
 
 ## Find a song
 
@@ -69,21 +81,51 @@ bash start.sh
 
 This uses the key in the current terminal session. It stays out of the frontend and project files. Stop the server and run `unset YOUTUBE_API_KEY` before restarting to disable inline results. Your recordings and history remain available.
 
-## First practice
+## Follow the pitch line
 
-1. Choose **Calibrate range → Start voice check** and allow microphone access. Hum, listen and sing along. You can start without knowing your voice type.
-2. Choose **Enable mic** for song practice. The live tuner also works without a song.
-3. Choose **Find a song → Upload audio or video** and select vocal separation for a mixed recording. Keep the app open during analysis. The library displays progress. Start with a short clip, as CPU analysis can take several minutes. The first pitch analysis also compiles numerical routines. Supported formats include MP3, WAV, M4A, FLAC, MP4, MOV and WebM. Use 1 second to 10 minutes of audio and a file of at most 500 MB.
-4. Open the ready song. Press play and follow the purple melody line as it reaches the white cursor. Your live pitch appears on the left. Use the original vocal slider to fade the singer while leaving the backing in place. The app mixes down to mono for practice.
-5. Start with **Smart range** and **Melody**. Switch to **Harmony** to practise fitting the chord. Use wired headphones to keep the backing out of your mic. If your trace consistently arrives late, increase mic delay compensation in voice settings. Bluetooth response times vary.
+The purple line shows the singer’s measured pitch every 10 milliseconds. Watch where it meets the white cursor. The shaded band shows your tolerance in **Melody**. Green means you’re inside it. Yellow and red show increasing distance. Gaps indicate a breath or an uncertain pitch.
+
+### Melody
+
+![Melody mode showing a wavy A3 vocal line, live microphone trace and a reading of minus 4 cents](docs/images/melody.png)
+
+**Example** — Both the target and the microphone read **A3**, but the singer’s pitch rises and falls within that note. At this instant the microphone is 4 cents low, well inside the selected ±25 cents. You can stay where you are. If the gap grows and you see **Sing higher**, lift your pitch slightly.
+
+### Harmony
+
+![Harmony mode showing C, E and G as accepted pitches over a C major chord while the microphone reads A3](docs/images/harmony.png)
+
+**Example** — Switch to **Harmony** over the same C major chord. A3 matches the melody here, but the chord tones are **C, E and G**. Try lowering your voice to G3. The purple line still follows the singer. The **Accepted** list tells you what counts for harmony.
+
+The strip above the graph shows current and upcoming chords. Blank sections mean the detector is uncertain. Harmony can still use the estimated key when a chord is missing.
+
+### Where the guide comes from
+
+- **Vocal separation + lyrics** uses Demucs to isolate the singer for pitch tracking. The chord detector listens to bass and other instruments, excluding drums and vocals. Older full imports reuse the saved vocal and filter percussion from the remaining backing.
+- **Quick analysis** follows the mixed audio, so an instrument can dominate the line. Choose **Separate vocals** to run Demucs on the saved mono mix and keep existing lyrics. A full import of the original stereo recording can improve separation and adds automatic transcription.
+- PitchSync joins brief dropouts only when neighbouring pitches agree. Melody scoring follows bends and vibrato, so their timing matters. Earlier versions scored whole notes. Compare new scores with other attempts on this version.
 
 ## Retry a phrase
+
+![Loop controls with the first 3.5 seconds selected, Vocals only enabled and backing at zero](docs/images/loop.png)
+
+**Example** — To practise an opening phrase, select the first lyric and click its repeat icon. In this exercise, the green handles cover the first 3.5 seconds. Listen once with **Vocals only**, then switch it off and lower **Vocals** to try the phrase yourself.
+
+- Use **Vocals only** to hear the separated singer. Toggle again to restore the previous blend. Moving either slider during solo switches to manual mixing from the solo levels. For instrumental practice set Vocals to zero and Backing to 100%.
+- Use **Show 8s** for a wider view or **Show 5s** for more space per note.
 
 - Click a lyric to jump to its start. Use the repeat symbol beside a single line, or **Select lines to loop**, followed by the first and last lines. Shift-clicking a lyric selects from the current line.
 - Drag the waveform to seek. Turn on **Loop** and drag its green handles. Seeking outside the loop turns it off. The shortest loop is 0.25 seconds.
 - Use **3s** for a count-in when starting playback. Change speed from 0.5× to 1.25× without changing the intended key. Speed and transposition changes pause the player while FFmpeg prepares a new local audio buffer.
 - If the words are incorrect, use **Import LRC** to replace them with your own timed text. Each line should start with a time tag like `[00:12.50]`. LRC files highlight whole lines. Automatic transcription supplies word-level timing when available.
-- Pause, finish the track or complete a loop to save an attempt. Seeking resets the current take. Pause before navigating away to save your current attempt. Open **Progress** and click a saved row to retry that interval with its previous speed, scoring mode and shift. Your current vocal profile and tolerance remain in effect.
+
+## Review a take
+
+![Progress report showing 39 percent in tune and 100 percent coverage](docs/images/progress.png)
+
+**Example** — The mic heard a voice throughout the target section (**100% coverage**), but only **39%** of those readings were within tolerance. The median can still look good when you alternate between singing too high and too low. Replay the phrase and watch where the lines separate.
+
+Pause, finish the track or complete a loop to save an attempt. Seeking resets the current take. Pause before navigating away to save your current attempt. Open **Progress** and click a saved row to retry that interval with its previous speed, scoring mode and shift. Your current vocal profile and tolerance remain in effect.
 
 ## Reading the feedback
 
