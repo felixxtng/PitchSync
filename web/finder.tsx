@@ -141,7 +141,7 @@ export function Importer({ ai, file, youtube, tracks, start, practice }: Props) 
             <b>Vocal separation + lyrics</b>
             <span>
               {ai
-                ? 'Demucs and Whisper run locally. The first analysis may take several minutes.'
+                ? 'Track the isolated singer and backing chords separately. Local processing may take several minutes.'
                 : 'Run bash setup.sh --ai to install the local models.'}
             </span>
           </button>

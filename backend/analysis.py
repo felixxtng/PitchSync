@@ -8,6 +8,7 @@ from pathlib import Path
 import librosa
 import numpy as np
 import soundfile as sf
+from .tracking import STEP, vocal_curve, note_anchors, harmonic_chroma, chord_events
 
 # Restrict inputs to self-contained audio and video containers.
 FORMATS = {
@@ -56,7 +57,14 @@ def separate(mix):
             progress=False,
         )
         voice = stems[0, model.sources.index("vocals")].mean(0) * std + mean
-    return voice.numpy().copy()
+        tonal = (
+            sum(
+                stems[0, model.sources.index(source)].mean(0)
+                for source in ("bass", "other")
+            )
+            * std
+        )
+    return voice.numpy().copy(), tonal.numpy().copy()
 
 
 def lyrics(voice):
@@ -122,60 +130,14 @@ def lyrics(voice):
 
 
 def melody(samples):
-    """pYIN at 40 ms resolution with energy gating, short-gap fill and note grouping."""
-    y = librosa.resample(samples, orig_sr=SR, target_sr=16000)
-    frames = []
-    for i in range(0, len(y), 16000 * 30):
-        chunk = y[i : i + 16000 * 30]
-        if len(chunk) < 1024:
-            continue
-        f, voiced, prob = librosa.pyin(
-            chunk,
-            sr=16000,
-            fmin=55,
-            fmax=1100,
-            frame_length=2048,
-            hop_length=640,
-            resolution=0.2,
-        )
-        energy = librosa.feature.rms(y=chunk, frame_length=2048, hop_length=640)[0]
-        good = (
-            voiced
-            & (prob > 0.14)
-            & (energy > max(0.0007, np.percentile(energy, 90) * 0.04))
-        )
-        frames.extend(
-            np.where(good, np.rint(librosa.hz_to_midi(f)), 0)[:750].astype(int)
-        )
-    from scipy.ndimage import median_filter
-
-    frames = median_filter(np.array(frames, dtype=int), size=3, mode="nearest")
-    notes = []
-    i = 0
-    while i < len(frames):
-        j = i + 1
-        while j < len(frames) and frames[j] == frames[i]:
-            j += 1
-        if frames[i] and j - i >= 3:
-            notes.append(
-                dict(
-                    s=round(i * 0.04, 3),
-                    e=round(min(len(samples) / SR, j * 0.04), 3),
-                    n=int(frames[i]),
-                )
-            )
-        i = j
-    return notes
+    return note_anchors(vocal_curve(samples), len(samples) / SR)
 
 
 def harmony(samples):
     """Profile-based key estimate and local triads. Abstain on quiet or ambiguous intervals."""
-    y = librosa.resample(samples, orig_sr=SR, target_sr=11025)
-    if np.max(np.abs(y)) < 0.001:
+    chroma = harmonic_chroma(samples)
+    if not np.any(chroma):
         return None, []
-    chroma = librosa.feature.chroma_stft(
-        y=y, sr=11025, n_fft=4096, hop_length=512, tuning=0, norm=None
-    )
     profile = np.sqrt(chroma.mean(1))
     templates = np.array(
         [
@@ -227,31 +189,45 @@ def harmony(samples):
         if corr.max() > 0.35 and (profile > profile.max() * 0.43).sum() >= 3
         else None
     )
-    triads = np.array(
-        [
-            np.roll(np.isin(np.arange(12), [0, t, 7]).astype(float), r)
-            for t in [4, 3]
-            for r in range(12)
-        ]
+    return key, chord_events(chroma, len(samples) / SR)
+
+
+def guide(mono, voice, full, tonal=None, progress=lambda stage: None):
+    progress("Tracking vocal pitch" if full else "Tracking mixed audio")
+    backing = mono - voice if full else mono
+    curve = vocal_curve(voice, backing) if full else vocal_curve(mono)
+    notes = note_anchors(curve, len(mono) / SR)
+    progress("Finding chords in the accompaniment" if full else "Estimating chords")
+    key, chords = harmony(tonal if tonal is not None else backing)
+    return dict(
+        guideVersion=2, pitch=curve, pitchStep=STEP, notes=notes, key=key, chords=chords
     )
-    events = []
-    floor = chroma.sum(0).max() * 0.0005
-    for i in range(0, chroma.shape[1], 16):
-        c = chroma[:, i : i + 16].mean(1)
-        if c.sum() < floor:
-            continue
-        weights = np.sqrt(c)
-        scores = triads @ weights / (np.linalg.norm(weights) * np.sqrt(3) + 1e-9)
-        best = int(scores.argmax())
-        if scores[best] < 0.7 or np.sort(scores)[-2] > scores[best] - 0.025:
-            continue
-        a = round(i * 512 / 11025, 3)
-        b = min(round((i + 16) * 512 / 11025, 3), len(samples) / SR)
-        if events and events[-1]["e"] == a and events[-1]["n"] == best:
-            events[-1]["e"] = b
-        elif b > a:
-            events.append(dict(s=a, e=b, n=best))
-    return key, events
+
+
+def saved_audio(folder):
+    audio, rate = sf.read(folder / "pair.wav", dtype="float32", always_2d=True)
+    if rate != SR or audio.shape[1] != 2:
+        raise ValueError("Missing practice audio")
+    return audio
+
+
+def isolate_saved_mix(folder, output):
+    """Quick imports store the mono mix only. Preserve it exactly for playback."""
+    mono = saved_audio(folder)[:, 0].copy()
+    voice, tonal = separate(np.column_stack((mono, mono)))
+    targets = guide(mono, voice, True, tonal)
+    if not targets["notes"]:
+        raise ValueError("No usable singing found")
+    sf.write(output, np.column_stack((mono, voice)), SR, subtype="FLOAT")
+    return dict(**targets, full=True)
+
+
+def refresh_guide(folder):
+    """Re-use the saved stem pair. Never discard custom lyrics, audio or practice history."""
+    audio = saved_audio(folder)
+    metadata = folder / "analysis.json"
+    full = json.loads(metadata.read_text())["full"]
+    return guide(audio[:, 0], audio[:, 1], full)
 
 
 def analyse(folder: Path, mode, progress):
@@ -289,9 +265,10 @@ def analyse(folder: Path, mode, progress):
     full = mode.startswith("full")
     lines = []
     warnings = []
+    tonal = None
     if full:
         progress("Separating vocals with Demucs")
-        voice = separate(mix)
+        voice, tonal = separate(mix)
         gc.collect()
         progress("Aligning lyrics with Whisper")
         try:
@@ -308,24 +285,17 @@ def analyse(folder: Path, mode, progress):
             "Quick analysis follows the strongest pitch in the mix. Instruments may appear as vocal notes."
         )
     del mix
-    progress("Finding melody notes")
-    notes = melody(voice if full else mono)
-    if not notes:
+    targets = guide(mono, voice, full, tonal, progress)
+    if not targets["notes"]:
         warnings.append(
-            "No stable melody detected. Try a clearer recording or use the tuner."
+            "No clear vocal pitch detected. Try a clearer recording or use the tuner."
         )
-    progress("Estimating key and chords")
-    key, chords = harmony(mono - voice if full else mono)
-    if key is None and full:
-        key, _ = harmony(mono)
     wave = np.array([np.max(np.abs(a)) for a in np.array_split(mono, 660)])
     sf.write(folder / "pair.wav", np.column_stack((mono, voice)), SR, subtype="FLOAT")
     data = dict(
         duration=len(mono) / SR,
         full=full,
-        key=key,
-        chords=chords,
-        notes=notes,
+        **targets,
         lines=lines,
         wave=(wave / (wave.max() + 1e-8)).round(3).tolist(),
         warnings=warnings,

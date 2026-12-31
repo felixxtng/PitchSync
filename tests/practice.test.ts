@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { contour, mixGains } from '../web/exercises'
-import { adapt, Profile, recommend } from '../web/music'
+import { adaptCurve, pitchAt, mixGains } from '../web/exercises'
+import { adapt, Profile, recommend, cents } from '../web/music'
 
 import {
   Assessment,
@@ -117,24 +117,30 @@ test('mix, vocal solo, backing solo, silence and intermediate blends', () => {
     assert.equal(x + y, v)
   }
 })
-test('guide joins nearby notes and preserves quiet gaps and note centres', () => {
+test('vibrato within one note survives octave shifts and drives cents feedback', () => {
+  const anchors = [{ s: 0, e: 0.04, n: 69 }]
+  const curve = adaptCurve([69, 69.3, 68.7, 69], 0.01, anchors, adapt(anchors, user, 'Octave', 0))
+  assert.deepEqual(curve.values, [57, 57.3, 56.7, 57])
+  assert.equal(cents(57, [pitchAt(curve, 0.01)!]), -30)
+  assert.equal(cents(57, [pitchAt(curve, 0.02)!]), 30)
+  assert.equal(pitchAt(curve, 0.015), 57)
+})
+test('no invented targets across breaths, jumps or outside the song', () => {
   const notes = [
-    { s: 0, e: 0.12, n: 45 },
-    { s: 0.12, e: 0.25, n: 46 },
-    { s: 0.45, e: 0.65, n: 47 },
-    { s: 1.5, e: 2, n: 48 },
+    { s: 0, e: 0.02, n: 57 },
+    { s: 0.03, e: 0.05, n: 66 },
   ]
-  const line = contour(notes)
-  assert.deepEqual(
-    line.map((l) => l.join),
-    [false, true, true, false],
+  const curve = adaptCurve(
+    [57, 57.1, null, 66.4, 66.1],
+    0.01,
+    notes,
+    adapt(notes, user, 'Transpose', -2),
   )
-  line.forEach((v, i) => {
-    const mid = (notes[i].s + notes[i].e) / 2
-    assert.ok(v.from < mid && v.to > mid)
-  })
-  assert.equal(line[2].to, 0.65)
-  assert.equal(line[3].from, 1.5)
+  assert.equal(pitchAt(curve, -0.1), null)
+  assert.equal(pitchAt(curve, 0.025), null)
+  assert.equal(pitchAt(curve, 0.03), 64.4)
+  assert.equal(pitchAt(curve, 0.05), null)
+  assert.equal(pitchAt({ step: 0.01, values: [57, 64] }, 0.005), 57)
 })
 
 test('accurate assessment scores all three regions even with breaks', () => {

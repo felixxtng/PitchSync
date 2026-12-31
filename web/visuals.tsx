@@ -1,6 +1,6 @@
-import { contour } from './exercises'
+import { type Curve, pitchAt } from './exercises'
 import React, { useEffect, useRef } from 'react'
-import { Span, mod, name, clamp } from './music'
+import { Span, mod, name, clamp, label } from './music'
 
 export const Artwork = React.memo(function Artwork() {
   const lines = Array.from({ length: 86 }, (_, i) => {
@@ -90,7 +90,11 @@ export function Piano({ lo, hi, pitch }: { lo: number; hi: number; pitch: number
 export type Point = { t: number; n: number; d: number | null }
 export function Graph({
   seconds,
-  notes,
+  curve,
+  chords,
+  shift,
+  micTime,
+  melodyMode,
   history,
   t,
   threshold,
@@ -98,7 +102,11 @@ export function Graph({
   center,
 }: {
   seconds: number
-  notes: Span[]
+  curve: Curve
+  chords: Span[]
+  shift: number
+  micTime: number
+  melodyMode: boolean
   history: Point[]
   t: number
   threshold: number
@@ -123,25 +131,26 @@ export function Graph({
     const left = 51,
       cursor = left + (w - left) * 0.34,
       dx = (w - left) / seconds
-    const visible = notes.filter(
-      (v) => v.e > t - seconds * 0.34 - 0.25 && v.s < t + seconds * 0.66 + 0.25,
-    )
-    const values = visible.map((v) => v.n)
+    const top = 34
+    const begin = Math.max(0, Math.floor((t - seconds * 0.34) / curve.step) - 1)
+    const end = Math.min(curve.values.length, Math.ceil((t + seconds * 0.66) / curve.step) + 1)
+    const values = curve.values.slice(begin, end).filter((v): v is number => v !== null)
     const lo = values.length ? Math.min(...values) : center,
       hi = values.length ? Math.max(...values) : center
     const desired = (hi + lo) / 2
     mid.current +=
-      Math.abs(mid.current - desired) > 7 ? desired - mid.current : (desired - mid.current) * 0.15
-    const scale = Math.min(19, (h - 28) / Math.max(14, hi - lo + 9))
+      Math.abs(mid.current - desired) > 1 ? desired - mid.current : (desired - mid.current) * 0.15
+    const scale = Math.min(46, (h - top - 20) / Math.max(5, hi - lo + 2.5))
     const x = (time: number) => cursor + (time - t) * dx
-    const y = (n: number) => h / 2 - (n - mid.current) * scale
+    const y = (n: number) => (h + top) / 2 - (n - mid.current) * scale
     ctx.font = '11px Inter, sans-serif'
     ctx.textBaseline = 'middle'
     for (let n = 16; n <= 98; n++) {
-      if (y(n) < 10 || y(n) > h - 10) continue
+      if (y(n) < top + 10 || y(n) > h - 10) continue
       ctx.fillStyle = '#ffffff0b'
       ctx.fillRect(left, y(n), w - left, 1)
       if (
+        scale > 25 ||
         (![1, 3, 6, 8, 10].includes(mod(n)) && scale > 12) ||
         (scale <= 12 && [0, 4, 7].includes(mod(n)))
       ) {
@@ -149,45 +158,67 @@ export function Graph({
         ctx.fillText(name(n), 10, y(n))
       }
     }
+    ctx.fillStyle = '#a2a6aa'
+    ctx.fillText('Chord', 5, 13)
+    // Chords share the pitch timeline and follow any key change.
+    for (const chord of chords) {
+      const start = Math.max(left, x(chord.s)),
+        finish = Math.min(w, x(chord.e))
+      if (finish <= start) continue
+      const current = chord.s <= t && chord.e > t
+      ctx.fillStyle = current ? '#373244' : '#25272a'
+      ctx.fillRect(start, 0, Math.max(0, finish - start - 2), 26)
+      const text = label(chord.n, shift)
+      ctx.font = '600 13px Inter, sans-serif'
+      const size = ctx.measureText(text).width
+      if (finish - start > size + 5) {
+        ctx.fillStyle = current ? '#e2d9ff' : '#c3c6ca'
+        ctx.fillText(text, start + Math.min(10, (finish - start - size) / 2), 13)
+      }
+    }
     ctx.save()
     ctx.beginPath()
-    ctx.rect(left, 0, w - left, h)
+    ctx.rect(left, top, w - left, h - top)
     ctx.clip()
     for (let sec = Math.floor(t) - 3; sec < t + 6; sec++) {
       ctx.fillStyle = '#ffffff0b'
-      ctx.fillRect(x(sec), 0, 1, h)
+      ctx.fillRect(x(sec), top, 1, h - top)
     }
     ctx.fillStyle = 'rgba(160,250,149,.035)'
-    ctx.fillRect(left, 0, cursor - left, h)
+    ctx.fillRect(left, top, cursor - left, h - top)
+    // The same fractional pitches drive drawing, live feedback and scoring.
     ctx.beginPath()
-    let endX = 0,
-      endY = 0
-    for (const segment of contour(visible)) {
-      const x1 = x(segment.from),
-        x2 = x(segment.to),
-        nextY = y(segment.n)
-      if (segment.join) {
-        const half = (endX + x1) / 2
-        ctx.bezierCurveTo(half, endY, half, nextY, x1, nextY)
-      } else ctx.moveTo(x1, nextY)
-      ctx.lineTo(x2, nextY)
-      endX = x2
-      endY = nextY
+    let previous: number | null = null
+    for (let i = begin; i < end; i++) {
+      const n = curve.values[i]
+      if (n !== null) {
+        const at = x(i * curve.step)
+        if (previous == null || Math.abs(n - previous) > 4) ctx.moveTo(at, y(n))
+        else ctx.lineTo(at, y(n))
+        const next = curve.values[i + 1]
+        if (next == null || Math.abs(next - n) > 4) ctx.lineTo(x((i + 1) * curve.step), y(n))
+      }
+      previous = n
     }
-    const purple = ctx.createLinearGradient(cursor - 8, 0, cursor + 2, 0)
-    purple.addColorStop(0, '#776b98')
-    purple.addColorStop(1, '#c9b9ff')
-    ctx.strokeStyle = purple
-    ctx.lineWidth = 5
     ctx.lineJoin = 'round'
     ctx.lineCap = 'round'
+    if (melodyMode) {
+      ctx.strokeStyle = 'rgba(193,172,255,.15)'
+      ctx.lineWidth = (2 * scale * threshold) / 100
+      ctx.stroke()
+    }
+    const purple = ctx.createLinearGradient(cursor - 8, 0, cursor + 2, 0)
+    purple.addColorStop(0, '#9382b9')
+    purple.addColorStop(1, '#c9b9ff')
+    ctx.strokeStyle = purple
+    ctx.lineWidth = 3
     ctx.stroke()
     ctx.lineWidth = 3.3
     ctx.lineCap = 'round'
     let prev: Point | undefined
     for (const pt of history) {
       if (pt.t < t - 3 || pt.t > t) continue
-      const nearest = visible.find((v) => v.s <= pt.t && pt.t < v.e)?.n ?? mid.current
+      const nearest = pitchAt(curve, pt.t) ?? mid.current
       const n = pt.n + 12 * Math.round((nearest - pt.n) / 12)
       ctx.strokeStyle =
         pt.d == null
@@ -205,13 +236,29 @@ export function Graph({
       prev = { ...pt, n }
     }
     ctx.fillStyle = '#f4f6f9a1'
-    ctx.fillRect(cursor, 0, 1.5, h)
-    if (pitch != null) {
-      const goal = visible.find((v) => v.s <= t && t < v.e)?.n ?? mid.current
-      const n = pitch + 12 * Math.round((goal - pitch) / 12)
-      ctx.fillStyle = '#fff'
+    ctx.fillRect(cursor, top, 1.5, h - top)
+    const currentPitch = pitchAt(curve, t)
+    if (currentPitch !== null) {
+      ctx.fillStyle = '#c9b9ff'
       ctx.beginPath()
-      ctx.arc(cursor, clamp(y(n), 5, h - 5), 4, 0, Math.PI * 2)
+      ctx.arc(cursor, y(currentPitch), 4, 0, Math.PI * 2)
+      ctx.fill()
+    }
+    if (pitch != null) {
+      const goal = pitchAt(curve, micTime) ?? mid.current
+      const n = pitch + 12 * Math.round((goal - pitch) / 12)
+      const micX = x(micTime)
+      if (melodyMode && pitchAt(curve, micTime) !== null) {
+        ctx.strokeStyle = '#ffffff99'
+        ctx.lineWidth = 1.5
+        ctx.beginPath()
+        ctx.moveTo(micX, y(goal))
+        ctx.lineTo(micX, y(n))
+        ctx.stroke()
+      }
+      ctx.fillStyle = '#a2f697'
+      ctx.beginPath()
+      ctx.arc(micX, clamp(y(n), top + 5, h - 5), 4.5, 0, Math.PI * 2)
       ctx.fill()
     }
     ctx.restore()
@@ -220,7 +267,7 @@ export function Graph({
     <canvas
       className="graph"
       ref={ref}
-      aria-label="Scrolling melody and octave-aligned microphone trace"
+      aria-label="Scrolling chord timeline, vocal pitch and octave-aligned microphone trace"
     />
   )
 }

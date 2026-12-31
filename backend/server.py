@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from importlib.util import find_spec
 from pathlib import Path
+from threading import RLock
 from typing import Literal
 
 from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
@@ -17,7 +18,7 @@ from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .analysis import FORMATS, analyse, render
+from .analysis import FORMATS, analyse, render, refresh_guide, isolate_saved_mix
 from .search import search, youtube_enabled
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -159,6 +160,63 @@ def detail(sid: str):
     return {**song, **json.loads((STORE / sid / "analysis.json").read_text())}
 
 
+metadata_lock = RLock()
+
+
+def upgrade_guide(sid: str, isolate: bool = False):
+    folder = STORE / sid
+    song = detail(sid)
+    isolate = isolate and not song["full"]
+    if song.get("guideVersion") == 2 and not isolate:
+        return song
+    pair = folder / "separating.wav"
+    try:
+        targets = isolate_saved_mix(folder, pair) if isolate else refresh_guide(folder)
+        with metadata_lock:
+            # Lyrics may have been edited while the audio was being processed.
+            get_song(sid)
+            path = folder / "analysis.json"
+            data = json.loads(path.read_text())
+            data.update(targets)
+            data["warnings"] = [
+                w
+                for w in data["warnings"]
+                if not w.startswith(("No stable melody", "No clear vocal pitch"))
+                and not (isolate and w.startswith("Quick analysis"))
+            ]
+            if not targets["notes"]:
+                data["warnings"].append(
+                    "No clear vocal pitch detected. Try a clearer recording."
+                )
+            temp = path.with_suffix(".upgrade")
+            temp.write_text(json.dumps(data, allow_nan=False))
+            if isolate:
+                pair.replace(folder / "pair.wav")
+            temp.replace(path)
+            return detail(sid)
+    except (ValueError, OSError, RuntimeError) as exc:
+        raise HTTPException(
+            422,
+            (
+                "Could not isolate a clear vocal. Try a full import from the original recording."
+                if isolate
+                else "Could not update the pitch guide. Check the saved practice audio."
+            ),
+        ) from exc
+    finally:
+        if isolate:
+            pair.unlink(missing_ok=True)
+
+
+@app.post("/api/song/{sid}/guide")
+def upgrade(sid: str, isolate: bool = False):
+    # Serialize expensive jobs with imports. A failed refresh keeps the existing song.
+    get_song(sid)
+    if isolate and not all(find_spec(p) for p in ("torch", "torchaudio", "demucs")):
+        raise HTTPException(409, "Run bash setup.sh --ai to enable vocal separation.")
+    return jobs.submit(upgrade_guide, sid, isolate).result()
+
+
 @app.get("/api/song/{sid}/audio")
 def audio(
     sid: str,
@@ -192,6 +250,11 @@ class Line(BaseModel):
 
 @app.put("/api/song/{sid}/lyrics")
 def set_lines(sid: str, lines: list[Line]):
+    with metadata_lock:
+        return write_lines(sid, lines)
+
+
+def write_lines(sid, lines):
     get_song(sid)
     path = STORE / sid / "analysis.json"
     data = json.loads(path.read_text())

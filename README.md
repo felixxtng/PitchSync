@@ -1,10 +1,18 @@
-# PitchSync 0.4
+# PitchSync 0.5
 
 A laptop singing studio for local audio. Start with headphones and a short MP3 or WAV you have permission to process. The microphone works without a song. No account, paid API or separate upload of your voice is needed.
 
-## Updating from 0.2 or 0.3
+## Updating from 0.2–0.4
 
-Stop PitchSync with Ctrl+C. From the cloned repository, run `git pull --ff-only`, then `bash start.sh`. Reload the tab. No new dependencies or song analysis are required. A song imported using quick analysis needs a fresh full import to enable separate vocal and backing controls.
+Stop PitchSync with Ctrl+C. From the cloned repository, run `git pull --ff-only`, then `bash start.sh`. Reload the tab. No new dependencies are required. When you open an older song, the app rebuilds its pitch line and chords locally once. It preserves your lyrics and practice history.
+
+### Following the singer and the chords
+
+- For new songs, choose **Vocal separation + lyrics**. Demucs isolates the singer for pitch tracking. The chord detector uses bass and other instruments, excluding drums and vocals. Older full imports reuse the saved vocal and filter percussion from the remaining backing.
+- **Quick analysis** uses the mixed audio. If an instrument dominates the line, click **Separate vocals** in the studio. This runs Demucs on the saved mono mix, keeps any lyrics and enables vocal solo. Use a full import of the original stereo file for automatic transcription or if separation is poor. If needed, install the models first with `bash setup.sh --ai`.
+- The purple line follows measured vocal pitch at 10 ms intervals. A single note can rise, fall or wobble. Follow the purple band in **Melody** to stay within your chosen tolerance. Your live trace changes colour with the distance from the guide. The vertical gap and signed cents show how far to move. Gaps in the line indicate rests or uncertain pitch. Brief dropouts are joined only when neighbouring pitches agree.
+- Chord names above the graph show the current and upcoming harmony. Empty sections mean no confident triad. **Harmony** accepts chord tones and can fall back to the key. The purple line continues to show the singer.
+- Melody scoring now follows the changing pitch, so the timing of bends and vibrato matters. Previous scores used whole notes. Compare new attempts with other attempts made on this version.
 
 ### One-minute voice check
 
@@ -18,7 +26,7 @@ Stop PitchSync with Ctrl+C. From the cloned repository, run `git pull --ff-only`
 ### Song controls
 
 - Use **Vocals only** to hear the separated singer. Toggle again to restore the previous blend. Moving either slider during solo switches to manual mixing from the solo levels. For instrumental practice set Vocals to zero and Backing to 100%.
-- The curved line joins neighbouring melody targets across gaps of up to 0.32 seconds. Longer rests stay blank. The curve guides your eyes. Only extracted notes count for melody scoring. Use **Show 8s** for a wider view or **Show 5s** for more space per note.
+- Use **Show 8s** for a wider view or **Show 5s** for more space per note.
 
 ## Upgrading from 0.1
 
@@ -100,7 +108,7 @@ This uses the key in the current terminal session. It stays out of the frontend 
 
 ## Development and checks
 
-The included `dist/` is built from React, TypeScript and Vite. The Python backend uses FastAPI, SQLite, FFmpeg, librosa pYIN, Demucs and Whisper. Both neural models use CPU for portability. No Apple GPU acceleration is assumed.
+The included `dist/` is built from React, TypeScript and Vite. The Python backend uses FastAPI, SQLite, FFmpeg, NumPy, SciPy, librosa, Demucs and Whisper. Both neural models use CPU for portability. No Apple GPU acceleration is assumed.
 
 With Node 22.12+ and the Python environment installed, run these commands to test or rebuild.
 
@@ -118,6 +126,7 @@ For frontend hot reload, keep the backend running and start `npm run dev` in ano
 - `web/assessment.ts` contains voice check timing, range estimates and practice history.
 - `web/music.ts` contains range adaptation, LRC parsing and scoring.
 - `web/studio.tsx` and `web/visuals.tsx` control practice and graph drawing.
+- `backend/tracking.py` measures continuous vocal pitch and estimates chords from harmonic spectral peaks.
 - `backend/analysis.py` processes the audio. `backend/server.py` manages the library and API.
 
-The automated tests use isolated calibration tones, silence, a single chord and numerical input. Browser checks used Chromium with a virtual microphone on Linux, including a spoken MP3 through both models. The Songs search was verified against live catalogue metadata. Inline YouTube results were tested using a simulated API response. A local MP4 with a calibration tone was imported and scored end to end. Real singing, Mac hardware, Safari and Bluetooth latency have not been validated.
+Automated tests cover vibrato, slides, silence, microphone input, isolated major and minor triads in all twelve keys, percussion, cached audio and pitch scoring. Browser checks used Chromium with a virtual microphone on Linux, including a spoken MP3 through both models. The Songs search was verified against live catalogue metadata. Inline YouTube results were tested using a simulated API response. A local MP4 with a calibration tone was imported and scored end to end. Real singing, Mac hardware, Safari and Bluetooth latency have not been validated.

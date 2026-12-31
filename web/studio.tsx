@@ -13,7 +13,8 @@ import {
   ChartNoAxesCombined,
 } from 'lucide-react'
 import { learn as recordPitch, type History } from './assessment'
-import { Engine } from './audio'
+import { adaptCurve, pitchAt } from './exercises'
+import { Engine, api } from './audio'
 import {
   Profile,
   Song,
@@ -35,6 +36,7 @@ import { Lyrics, MicProps } from './components'
 import { Point, Graph } from './visuals'
 
 type Props = {
+  isolated: (s: Song) => void
   initial?: Attempt
   s: Song
   p: Profile
@@ -46,7 +48,19 @@ type Props = {
   fail: (e: unknown) => void
   report: () => void
 }
-export default function Studio({ initial, s, p, engine, a, back, save, learn, fail, report }: Props) {
+export default function Studio({
+  isolated,
+  initial,
+  s,
+  p,
+  engine,
+  a,
+  back,
+  save,
+  learn,
+  fail,
+  report,
+}: Props) {
   const [song, change] = useState(s),
     [mode, scoring] = useState<Mode>(initial?.mode ?? 'Melody'),
     [adaptation, fit] = useState<Adapt>(initial?.adaptation ?? 'Smart')
@@ -69,6 +83,19 @@ export default function Studio({ initial, s, p, engine, a, back, save, learn, fa
   const [countdown, count] = useState(false),
     [delay, setDelay] = useState(0),
     [result, setResult] = useState<Attempt | null>(null)
+  const [separating, separate] = useState(false)
+  async function isolate() {
+    pause()
+    separate(true)
+    try {
+      const updated = await api('song/' + s.id + '/guide?isolate=true', { method: 'POST' })
+      isolated(updated)
+    } catch (error) {
+      fail(error)
+    } finally {
+      separate(false)
+    }
+  }
   const [notice, explain] = useState(false)
   const recent = useRef<History>({})
   const stats = useRef(new Score()),
@@ -76,14 +103,18 @@ export default function Studio({ initial, s, p, engine, a, back, save, learn, fa
     start = useRef(0),
     last = useRef(0)
   const notes = useMemo(() => adapt(s.notes, p, adaptation, shift), [s, p, adaptation, shift])
+  const curve = useMemo(() => adaptCurve(s.pitch, s.pitchStep, s.notes, notes), [s, notes])
   const suggested = useMemo(() => recommend(s.notes, p), [s, p])
   const targets = (time: number) => {
-    const melody = active(notes, time)
+    const melody = pitchAt(curve, time)
     const chord = active(song.chords, time)
-    const options = mode === 'Melody' ? (melody ? [melody.n] : []) : allowed(chord?.n, song.key, shift)
+    const options =
+      mode === 'Melody' ? (melody !== null ? [melody] : []) : allowed(chord?.n, song.key, shift)
     return { melody, chord, options }
   }
-  const now = targets(t)
+  // Compare a mic reading at the same compensated instant used for the saved score.
+  const micTime = playing && a.mic && !delay ? last.current : t
+  const now = targets(micTime)
   const d = a.pitch == null ? null : cents(a.pitch, now.options)
   const correct = d != null && Math.abs(d) <= p.threshold
   const guidance = !a.mic
@@ -225,7 +256,7 @@ export default function Studio({ initial, s, p, engine, a, back, save, learn, fa
       if (n != null) {
         const pts = trace.current
         pts.push({ t: time, n, d: delta })
-        if (pts.length > 200) pts.shift()
+        if (pts.length > 320) pts.shift()
       }
     }
     const keyboard = (e: KeyboardEvent) => {
@@ -290,8 +321,8 @@ export default function Studio({ initial, s, p, engine, a, back, save, learn, fa
           <div className="truncate">
             <h1>{s.title}</h1>
             <div className="row meta">
-              {label(s.key, shift, true)} · {s.full ? 'Isolated vocal' : 'Full mix estimate'} ·{' '}
-              {notes.length} {notes.length === 1 ? 'note' : 'notes'}
+              {label(s.key, shift, true)} · {s.full ? 'Isolated vocal' : 'Full mix estimate'} · Pitch
+              detail · {Math.round(1000 * curve.step)} ms
               <button
                 className="icon"
                 title="Analysis and scoring details"
@@ -348,9 +379,21 @@ export default function Studio({ initial, s, p, engine, a, back, save, learn, fa
           </div>
         </div>
       </div>
-      {(notice || song.warnings.length > 0 || outside) && (
+      {(!s.full || notice || song.warnings.length > 0 || outside) && (
         <div className="notice">
           {song.warnings.join(' ')}{' '}
+          {!s.full && (
+            <button className="textlink" disabled={separating} onClick={isolate}>
+              {separating ? (
+                <>
+                  <LoaderCircle className="spin" size={15} />
+                  Separating on this laptop…
+                </>
+              ) : (
+                'Separate vocals'
+              )}
+            </button>
+          )}
           {outside &&
             'Some notes fall outside your range. ' +
               (suggested !== shift
@@ -358,10 +401,11 @@ export default function Studio({ initial, s, p, engine, a, back, save, learn, fa
                 : 'Octave matches still count.')}
           {notice && (
             <p>
-              Melody accepts matching notes in any octave. Harmony accepts chord tones, falling back to
-              the estimated key. The graph always shows the melody and moves your trace to the nearest
-              matching octave. Pausing, finishing or repeating saves an attempt if enough singing was
-              detected. Use wired headphones to prevent speaker bleed.
+              Melody follows the singer’s pitch, including small bends and vibrato. Any octave counts.
+              Harmony accepts chord tones, falling back to the estimated key. The graph always shows the
+              melody and moves your trace to the nearest matching octave. Pausing, finishing or repeating
+              saves an attempt if enough singing was detected. Use wired headphones to prevent speaker
+              bleed.
             </p>
           )}
         </div>
@@ -373,8 +417,8 @@ export default function Studio({ initial, s, p, engine, a, back, save, learn, fa
               <small>{mode === 'Melody' ? 'Target' : 'Accepted'}</small>
               <b className="lavender">
                 {mode === 'Melody'
-                  ? now.melody
-                    ? name(now.melody.n)
+                  ? now.melody != null
+                    ? name(now.melody)
                     : '—'
                   : now.options.length > 3
                     ? label(s.key, shift, true)
@@ -397,7 +441,11 @@ export default function Studio({ initial, s, p, engine, a, back, save, learn, fa
           <div className="plot">
             <Graph
               seconds={zoom}
-              notes={notes}
+              curve={curve}
+              chords={song.chords}
+              shift={shift}
+              micTime={micTime}
+              melodyMode={mode === 'Melody'}
               t={t}
               center={(p.lo + p.hi) / 2}
               pitch={a.pitch}
@@ -409,7 +457,7 @@ export default function Studio({ initial, s, p, engine, a, back, save, learn, fa
           <div className="legend row">
             <span>
               <i />
-              Melody
+              {s.full ? 'Vocal line' : 'Mix estimate'}
             </span>
             <span>
               <i />

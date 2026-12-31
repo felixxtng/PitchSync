@@ -735,7 +735,7 @@ small {
 .graph {
   display: block;
   width: 100%;
-  height: clamp(200px, 31vh, 370px);
+  height: clamp(238px, 34vh, 400px);
   margin: 18px 0 12px;
 }
 .count {

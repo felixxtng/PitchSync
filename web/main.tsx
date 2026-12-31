@@ -55,6 +55,7 @@ function App() {
     level: 0,
     mic: false,
   })
+  const [upgrading, setUpgrading] = useState(false)
   const dialog = useRef<HTMLDialogElement>(null)
   const active = data.songs.filter((t) => t.status === 'busy')
   const fail = (e: unknown) => warn(e instanceof Error ? e.message : String(e))
@@ -122,13 +123,18 @@ function App() {
   async function open(id: string, attempt?: Attempt) {
     load(id)
     try {
-      const s = await api('song/' + id)
+      let s: Song = await api('song/' + id)
+      if (s.guideVersion !== 2) {
+        setUpgrading(true)
+        s = await api('song/' + id + '/guide', { method: 'POST' })
+      }
       repeat(attempt)
       select(s)
       navigate('Studio')
     } catch (e) {
       fail(e)
     } finally {
+      setUpgrading(false)
       load('')
     }
   }
@@ -201,7 +207,8 @@ function App() {
           (song ? (
             <Studio
               initial={take}
-              key={song.id}
+              key={song.id + String(song.full)}
+              isolated={(updated) => select((current) => (current === song ? updated : current))}
               s={song}
               p={p}
               a={a}
@@ -363,6 +370,11 @@ function App() {
           </>
         )}
       </main>
+      {upgrading && (
+        <div className="toast" role="status">
+          <LoaderCircle className="spin" size={17} /> Updating the pitch line and chords on this laptop…
+        </div>
+      )}
       {modal && (
         <dialog
           className={modal === 'import' ? 'finder' : modal === 'assess' ? 'assess' : ''}

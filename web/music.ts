@@ -8,6 +8,9 @@ export type Song = Track & {
   full: boolean
   key: number | null
   notes: Span[]
+  guideVersion: number
+  pitch: (number | null)[]
+  pitchStep: number
   chords: Span[]
   lines: Line[]
   wave: number[]
